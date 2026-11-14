@@ -10,7 +10,7 @@ import { installFeedback } from './ui-feedback.js';
 import { installSpeechInput } from './ui-speech.js';
 import { createToolPresentation, presentationCallSettled, turnToolResults } from './toolpresentation.js?v=2026.10.25.1';
 import { paintEditFoldContent, syncEditingFold, toggleEditingFold } from './ui-editpreview.js?v=2026.10.25.1';
-import { updateChipProgress, exploringInFlight, paintOrderedAssistant, renderToolChipDetail, paintCommandRows, paintKnowledgeFold, webGroupLabel, hasMediaTaskRunning, syncToolMenuCursor, ownerOfTool, paintVisibleTurn, activeToolOwner, persistTurnTiming, paintWebActivity, syncChecklistBlock, placeChecklistCompletion, installChecklistPanel } from './ui-toolflow.js?v=2026.10.25.1';
+import { updateChipProgress, exploringInFlight, paintOrderedAssistant, renderToolChipDetail, paintCommandRows, groupCommandCalls, collapseStickyToolMenus, paintKnowledgeFold, webGroupLabel, hasMediaTaskRunning, syncToolMenuCursor, ownerOfTool, paintVisibleTurn, activeToolOwner, persistTurnTiming, paintWebActivity, syncChecklistBlock, placeChecklistCompletion, installChecklistPanel } from './ui-toolflow.js?v=2026.10.25.1';
 import { classifyToolResult, toolResultFailed } from './toolwindows.js?v=2026.10.25.1';
 import { adjacentToolMessages, appendToolStream, toolFamily, commandRunFor, displayParts } from './toolflow.js?v=2026.10.25.1';
 import { createRollbackFx } from './ui-rollback-fx.js?v=2026.10.25.1';
@@ -37,13 +37,15 @@ import { unlockAdminKey, adminUnlocked, isAdminAlias, adminExpiresAt, adminPhras
 import { shortSuggest } from './commands.js';
 import { getOrCreateUserSalutation, buildWelcomeGreeting } from './user-salutation.js';
 import { installShiftEnterGuard } from './composer-newline-guard.js';
-import { copyText } from './copy-text.js'; const THINKING_LABEL = 'Thinking…';
+import { copyText } from './copy-text.js';
+import { THINKING_LABEL, thinkingChipLabel } from './thinking-labels.js';
 import { pauseTaskClock, resumeTaskClock, resetTaskClock, taskClockWaitingMs, taskClockMark, taskClockPauseReason } from './task-clock.js';
 import { installChatModeUI, installFinalReportOpener, toggleChatThinking, chatModeThinkingTitle, sendChatTurn } from './ui-chat-mode.js';
 import { installWelcomeMotion } from './ui-welcome-motion.js?v=2026.10.25.1';
 import { paintReasoningBlocks } from './ui-reasoning-motion.js?v=2026.10.25.1';
 import { summarizeTurnCost, formatCcy, turnCostTitle, turnCostTipParts } from './pricing.js';
 import { installLanguageCostRefresh } from './ui-language-costs.js';
+import { installSessionTransfer } from './ui-session-io.js';
 import { createAssistantFootPainter } from './ui-foot.js?v=2026.10.25.1';
 import { settleTurnToolbars } from './ui-turn-toolbar.js?v=2026.10.25.1';
 import { relayAvailable, relaySupports, currentRelay, resetRelayProbe, relayState } from './net.js';
@@ -143,8 +145,7 @@ export function mountUI(store, agent) {
     return messages.map((m) => m.role !== 'assistant' ? m : (toolPresentation.deferred(m, messages)
       ? { ...m, text: '', toolCalls: [], tempCommit: null, webSearch: null } : toolPresentation.project(m, { advance: false })));
   }
-  // 回合结束：释放工具呈现队列，并重绘本回合的助手消息（含尚未上屏的总结）。
-  // 否则逐个揭示的计时器若未触发，总结会一直被延后，屏上停在最后一次绘制（光标持续闪烁）。
+  // 回合结束：释放工具呈现队列，并重绘本回合的助手消息（含尚未上屏的总结）。 否则逐个揭示的计时器若未触发，总结会一直被延后，屏上停在最后一次绘制（光标持续闪烁）。
   function settleTurn() {
     toolPresentation.release();
     const msgs = store.state.messages;
@@ -230,8 +231,7 @@ export function mountUI(store, agent) {
     }
   }
   store.state.settings.theme = readThemePreference(store.state.settings.theme || 'light');
-  // ── 顶部系统状态栏取色（iOS Safari / Android Chrome 读 <meta name="theme-color">）──
-  // 页面自己的遮罩（沙箱面板浮层 / 设置与 Key 弹窗 / 图片灯箱）只盖住 viewport，系统状态栏那条不归 CSS 管：
+  // ── 顶部系统状态栏取色（iOS Safari / Android Chrome 读 <meta name="theme-color">）── 页面自己的遮罩（沙箱面板浮层 / 设置与 Key 弹窗 / 图片灯箱）只盖住 viewport，系统状态栏那条不归 CSS 管：
   // 之前没有 theme-color，面板一开整页变暗、状态栏还是亮白，像没刷新。这里按「主题底色 × 遮罩透明度」算出同样的颜色写进去。
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   const themeOverlayNodes = () => ['#overlay-backdrop', '#key-modal', '#settings-modal', '#img-lightbox'].map((sel) => $(sel)).filter(Boolean);
@@ -282,8 +282,7 @@ export function mountUI(store, agent) {
       : '代码沙箱已关闭：不再执行代码，文件读写、生图与子智能体委派仍可用');
   });
   syncSandbox();
-  // 联网：需探测到可用 relay（本地 server.py 或 Worker）才可开；搜索/爬虫工具按 Worker health 特性单独裁剪。
-  // 原生网页搜索请求字段仍关闭，网页检索走显式 Worker 工具。
+  // 联网：需探测到可用 relay（本地 server.py 或 Worker）才可开；搜索/爬虫工具按 Worker health 特性单独裁剪。 原生网页搜索请求字段仍关闭，网页检索走显式 Worker 工具。
   const GLOBE_SVG = '<svg class="pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.2 9.5h17.6"/><path d="M3.2 14.5h17.6"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg>';
   const webToggle = $('#web-toggle');
   const hasRelay = () => store.state.relayOk === true;
@@ -686,8 +685,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     commitMemory(next);
   });
   onLanguageChange(() => { if ($('#session-list')) renderSessions(); });
-  // 侧栏只列「有内容的」会话：空的「新对话」草稿在用户发出第一条消息之前不进列表
-  //（store.listableSessions 负责过滤，「＋ 新建」也会复用空草稿，不堆 invisible 记录）
+  // 侧栏只列「有内容的」会话：空的「新对话」草稿在用户发出第一条消息之前不进列表 （store.listableSessions 负责过滤，「＋ 新建」也会复用空草稿，不堆 invisible 记录）
   function renderSessions() {
     const box = $('#session-list'); box.innerHTML = '';
     const list = store.listableSessions ? store.listableSessions() : store.sortedSessions();
@@ -726,8 +724,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
           rebuildMessages({ scroll: 'bottom' }); renderFiles(); renderTimeStats();
           syncThinking(); syncCapLine();
         }
-        // 删除会触发 store.hydrate()（按会话恢复网关/模型），顶栏与能力行必须同步刷新，
-        // 否则随后切到其他会话时显示的仍是上一次的网关/模型。
+        // 删除会触发 store.hydrate()（按会话恢复网关/模型），顶栏与能力行必须同步刷新， 否则随后切到其他会话时显示的仍是上一次的网关/模型。
         updateModelBtn(); syncCapLine(); renderSessions(); updateStats();
         setPanelCollapsed(true);
         if (!busyAtDelete) setStatus('idle');
@@ -743,8 +740,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     }
     renderMemory();
   }
-  // 就地改名：Enter 提交、Esc 取消、失焦提交；改名后 titleSource='user'，
-  // Agent 的自动总结不再覆盖它
+  // 就地改名：Enter 提交、Esc 取消、失焦提交；改名后 titleSource='user'， Agent 的自动总结不再覆盖它
   function startRename(node, s) {
     const span = $('.sess-title', node);
     if (!span || $('.sess-rename-input', node)) return;
@@ -853,8 +849,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
       rebuildMessages();
     }
   }
-  // ── 侧栏 & 沙箱面板收起体系 ───────────────────────────────────────────
-  // 右面板 ≥761px 停靠；侧栏 ≤860px 抽屉；手机面板全屏。
+  // ── 侧栏 & 沙箱面板收起体系 ─────────────────────────────────────────── 右面板 ≥761px 停靠；侧栏 ≤860px 抽屉；手机面板全屏。
   const sidebar = $('.sidebar');
   const panel = $('#sandbox-panel');
   const backdrop = $('#overlay-backdrop');
@@ -1053,8 +1048,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
       bindFoldRows($(':scope > .md-body', wrap) || wrap);
       $$('.act', wrap).forEach((b) => b.addEventListener('click', () => {
         if (b.dataset.act === 'copy') {
-          // 优先从已渲染的 DOM 取纯文本（浏览器自动解码 HTML 实体 / URI 编码，避免 %20/&amp; 等直接进入剪贴板）；
-          // 如果 body 尚未渲染再回落到原始 m.text。
+          // 优先从已渲染的 DOM 取纯文本（浏览器自动解码 HTML 实体 / URI 编码，避免 %20/&amp; 等直接进入剪贴板）； 如果 body 尚未渲染再回落到原始 m.text。
           const plain = turnPlainText(store, m, wrap);
           copyText(plain).then((ok) => (ok ? toast('已复制', 'ok', 1200) : toast('复制失败：浏览器拒绝了剪贴板权限', 'err')));
         }
@@ -1167,6 +1161,8 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     // Completed tools fold even before the next assistant text arrives; manual choice wins.
     const anyRunning = children.some((chip) => chip.classList.contains('running'));
     const autoOpen = getBusy() && !allDone && !cancelled;
+    // 第 28 条：跑完不立刻收起主菜单；标记 sticky 保持展开，等下一段正文到来再收（collapseStickyToolMenus）。
+    if (allDone && !cancelled && getBusy() && fold._userToggle == null) fold.dataset.sticky = '1';
     const label = $('.chip-name', fold);
     if (label) label.textContent = allDone ? (total === 1 ? 'Ran command' : `Ran commands ${total}`) : (total === 1 ? 'Running command' : `Running commands ${total}`);
     fold.classList.toggle('done', allDone);
@@ -1199,7 +1195,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
         state.title = '';
       }
     }
-    if (fold._userToggle == null) fold.classList.toggle('expanded', autoOpen);
+    if (fold._userToggle == null) fold.classList.toggle('expanded', autoOpen || (allDone && fold.dataset.sticky === '1'));
     else fold.classList.toggle('expanded', fold._userToggle);
   }
   function syncToolChip(chip, { cancelled = false } = {}) {
@@ -1253,7 +1249,9 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
       }
     }
     if (chip._userToggle == null) {
-      chip.classList.toggle('expanded', getBusy() && !allDone && chip.dataset.cancelled !== 'true');
+      // 第 28 条：主菜单 sticky 期间子项跟着展开，收的时候一起收
+      const stickyParent = chip.closest('.ran-commands')?.dataset.sticky === '1';
+      chip.classList.toggle('expanded', (getBusy() && !allDone && chip.dataset.cancelled !== 'true') || (allDone && stickyParent));
     } else chip.classList.toggle('expanded', chip._userToggle);
     syncRanCommandsFold(chip.closest('.ran-commands'));
   }
@@ -1297,6 +1295,8 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
       html += `<div class="connect-line"><span class="connect-dot" aria-hidden="true"></span><span>正在连接 <b class="mono">${esc(isOfflineModelId(m.model || store.state.model) ? localModelLabel(store) : modelDisplayName(m.model || store.state.model))}</b>，等待首个响应…</span></div>`;
     }
     html += m.model === '__system__' ? sysReplyHtml(m.text) : renderMarkdown(m.text || '', { streaming: live });
+    // 下一段正文到了 → 收起刚才保持展开的主工具菜单
+    if (String(m.text || '').trim()) collapseStickyToolMenus(msgList);
     if (live && !noOutputYet && !toolMenuBusy && String(m.text || '').trim()) { const tail = /<\/(p|li|h[1-6]|blockquote|td|th)>\s*$/.exec(html); html = tail ? html.slice(0, tail.index) + '<span class="cursor"></span>' + tail[0] : html + '<span class="cursor"></span>'; }
     // Cancellation is a tail after text AND tool/file output, never a prefix.
     const lengthCapped = /^(length|max_tokens|max_output_tokens)$/i.test(String(m.finishReason || ''));
@@ -1363,14 +1363,13 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
         reason.setAttribute('aria-controls', `reason-detail-${owner.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
         wrap.insertBefore(reason, body);
       }
-      const bits = [];
-      if (m.reasoningLevel && m.reasoningLevel !== 'off') bits.push(reasoningLevelLabel(m.reasoningLevel));
-      if (m.reasoningMs) bits.push(fmtSpan(m.reasoningMs));
-      const title = THINKING_LABEL;
+      // 标签统一由 thinking-labels.js 组装：进行中 Thinking… · 档位 · 用时，结束 Thought for {时长} · 档位
+      const chipLabel = thinkingChipLabel({ running: thinkRunning, ms: m.reasoningMs,
+        levelLabel: (m.reasoningLevel && m.reasoningLevel !== 'off') ? reasoningLevelLabel(m.reasoningLevel) : '', spanText: m.reasoningMs ? fmtSpan(m.reasoningMs) : '' });
       const nameEl = $('.chip-name', reason);
       const stateEl = $('.chip-state', reason);
-      if (nameEl) nameEl.textContent = title;
-      if (stateEl) stateEl.textContent = bits.join(' · ');
+      if (nameEl) nameEl.textContent = chipLabel.title;
+      if (stateEl) stateEl.textContent = chipLabel.state;
       const inner = $('.fold-inner', reason);
       const summaryMarkup = `<div class="think-summary-list" aria-live="polite"></div><div class="think-hidden think-summary-empty">${esc(localeText('等待 GPT 返回摘要标记…', 'Waiting for GPT summary markers…'))}</div>`;
       const detail = gptSummaryOnly ? summaryMarkup : '<div class="think-full-text md-body"></div>';
@@ -1422,8 +1421,8 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
       const oldChips = w && $('.tool-chips', frag || w);
       if (oldChips?.firstChild) { oldChips.innerHTML = ''; oldChips.dataset.sig = ''; syncAssistantShell(w); }
     }
-    // 2026.10.9.1（第 4 条）：每条调用各占一行、逐条可展开，不再合并成「某工具 ×N」
-    const groups = mergedCalls.map((t) => ({ name: t.name, items: [t] }));
+    // 第 27 条：同一工具名的连续调用合并成一行（展开后仍是逐条 COMMAND / STDOUT 窗口）
+    const groups = groupCommandCalls(mergedCalls);
     const sig = groups.map((g) => `${g.name}:${g.items.map((t) => t.id).join('+')}`).join('|');
     const scope = String(msgsAll[turnRange(msgsAll, idxA)[0]]?.id || m.id);
     paintCommandRows(chips, { groups, sig, scope, ownerId: m.id, commandToggle, callToggle, liveToolCallIds });
@@ -2117,7 +2116,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     idle: ['', 'ok'],
     moderating: ['连接模型中', 'busy'],  // 对用户只显示「连接模型中」，不暴露审核过程（避免心理负担）；fail-closed 拦截时气泡会说明
     connecting: ['连接模型中', 'busy'],
-    thinking: [THINKING_LABEL, 'busy'], streaming: ['生成中', 'busy'],
+    thinking: [localeText('思考中', 'Thinking'), 'busy'], streaming: ['生成中', 'busy'],
     executing: ['沙箱执行中', 'busy'], done: ['完成', 'ok'], error: ['出错', 'err'], cancelled: ['已停止', 'warn'],
   };
   const DOTS = '<span class="sdots" aria-hidden="true"><i></i><i></i><i></i></span>';
@@ -2242,55 +2241,6 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
       showTokBreak(stats);
     }
   }
-  $('#export-btn').addEventListener('click', () => {
-    if (!store.state.messages.length) return toast(localeText('暂无可导出的对话', 'There is no conversation to export'));
-    const active = store.state.sessions.find((s) => s.id === store.state.activeSessionId) || {};
-    const data = {
-      app: 'Dubhe Agent', exportedAt: new Date().toISOString(), model: store.state.model,
-      imageModel: store.state.imageModel, title: active.title || '',
-      checkpoints: store.state.checkpoints,
-      messages: store.state.messages.map((m) => ({
-        role: m.role, text: m.text, content: m.content, toolCalls: m.toolCalls,
-        toolCallId: m.toolCallId, name: m.name, usage: m.usage, ts: m.ts, tsEstimated: !!m.tsEstimated, model: m.model,
-        userModel: m.userModel, router: m.router, transport: m.transport, fastMode: m.fastMode, gatewayId: m.gatewayId, jevUsage: m.jevUsage,
-        done: m.done !== false, cancelled: !!m.cancelled, interrupted: !!m.interrupted,
-        reasoning: m.reasoning, reasoningMs: m.reasoningMs, reasoningLevel: m.reasoningLevel,
-        durationMs: m.durationMs, thinkingBlocks: m.thinkingBlocks, thoughtHidden: m.thoughtHidden,
-        attachments: (m.attachments || []).map((a) => ({ kind: a.kind, name: a.name, size: a.size, stripped: !!a.stripped })),
-      })),
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `dubhe-agent-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast(localeText('已导出会话 JSON', 'Session JSON exported'), 'ok');
-  });
-
-  // ── 导入会话（兼容本应用导出的 JSON）────────────────────────────────
-  $('#import-btn').addEventListener('click', () => $('#import-input').click());
-  $('#import-input').addEventListener('change', async () => {
-    const input = $('#import-input');
-    const file = input.files && input.files[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      // 忙判定必须在改 store 之前：旧写法先 importSession 再判忙，
-      // 回合进行中导入会把正在跑的对话数组换掉（半轮丢失 + 状态栏错乱）
-      if (getBusy()) return toast(localeText('请等待当前回合结束再导入', 'Wait for the current turn to end before importing'), 'warn');
-      const data = JSON.parse(await file.text());
-      saveComposerDraft();
-      const s = store.importSession(data);
-      if (!s) return toast(localeText('导入失败：文件里没有有效的 messages 数组', 'Import failed: the file has no valid messages array'), 'err');
-      loadComposerDraft(); agent.loadFiles(store.state.files);
-      rebuildMessages({ scroll: 'bottom' }); renderSessions(); renderFiles(); updateStats(); renderTimeStats();
-      toast(`已导入会话「${s.title}」（${s.messages.length} 条消息）`, 'ok');
-    } catch (err) {
-      toast(localeText('导入失败：', 'Import failed: ') + err.message, 'err');
-    }
-  });
-
   // ── 附件：见 ui-attachments.js（按钮 / 相机 / 拖拽 / 粘贴 → addFiles；发送时 takePending()）──
   const attachments = installAttachments({ composer, toast, safeImgSrc, fmtSize, onChange: () => syncSendButton() }); attachmentsRef = attachments; chatModeUI.sync();
 
@@ -2336,6 +2286,8 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     else composer.scrollTop = Math.min(previousScroll, composer.scrollHeight);
   }
   const { save: saveComposerDraft, load: loadComposerDraft } = installComposerDraft(store, composer, () => { autoGrow(); syncSendButton(); });
+  // 导出 / 导入会话：逻辑在 ui-session-io.js（第 13 条版本摘要 + 跨版本确认）
+  installSessionTransfer({ store, agent, toast, getBusy, saveComposerDraft, loadComposerDraft, rebuildMessages, renderSessions, renderFiles, updateStats, renderTimeStats });
   const shiftEnterGuard = installShiftEnterGuard(composer, () => { autoGrow({ follow: composer.selectionEnd >= composer.value.length }); welcomeMotion.sync(); }); // 光标在文末才跟随
   autoGrow();
   const composerShell = composer.closest('.composer');

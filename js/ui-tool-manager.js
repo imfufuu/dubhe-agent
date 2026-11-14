@@ -2,8 +2,8 @@
 // 用户确认不在这里：待确认变更由 tool-approval-card.js 渲染成对话输出里的确认卡。
 import { text as t } from './locale.js';
 import {
-  listRegisteredTools, readRegisteredTool, pendingApprovals,
-  uiDeleteTool, uiSetToolEnabled,
+  MAX_TOOLS, listRegisteredTools, readRegisteredTool, pendingApprovals,
+  approvePending, denyPending, uiDeleteTool, uiSetToolEnabled,
 } from './tool-registry.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,15 +28,27 @@ export function renderToolManager() {
   const list = listRegisteredTools();
   const pending = pendingApprovals();
   const count = $('tool-manager-count');
-  if (count) count.textContent = `${list.length} / 24`;
+  if (count) count.textContent = `${list.length} / ${MAX_TOOLS}`;
+  const disabledCount = list.filter((x) => x.enabled === false).length;
+  if (count && disabledCount) count.textContent += t(`（停用 ${disabledCount}）`, ` (${disabledCount} disabled)`);
   const note = $('tool-manager-pending');
   if (note) {
     note.hidden = !pending.length;
-    note.textContent = pending.length
-      ? t(`有 ${pending.length} 项工具变更待确认：请在对话输出的确认卡里点「允许」或「拒绝」。`, `${pending.length} tool change(s) awaiting approval: use the confirmation card in the chat output.`)
+    // 确认卡落在对话输出里，页面刷新后就没了；面板里必须留一个兜底入口，否则票据只能等到超时。
+    note.innerHTML = pending.length
+      ? `<span>${esc(t(`有 ${pending.length} 项工具变更待确认`, `${pending.length} tool change(s) awaiting approval`))}</span>`
+        + pending.map((p) => `<button type="button" class="tuner-mini" data-pending="${esc(p.token)}" data-act="approve">${esc(t('允许', 'Allow'))} ${esc(p.action)}</button>`
+          + `<button type="button" class="tuner-mini danger" data-pending="${esc(p.token)}" data-act="deny">${esc(t('拒绝', 'Deny'))}</button>`).join('')
       : '';
   }
   if (!list.length) {
+    const noteEl = note;
+    if (noteEl) noteEl.querySelectorAll('[data-act][data-pending]').forEach((b) => b.addEventListener('click', () => {
+      const token = b.dataset.pending || '';
+      if (b.dataset.act === 'approve') approvePending(token, { autoRun: true });
+      else denyPending(token);
+      renderToolManager();
+    }));
     root.innerHTML = `<p class="tuner-empty">${esc(t('暂无自注册工具。Agent 可用 tool_registry 创建（需你在输出里确认）。', 'No self-registered tools yet. The Agent can create one with tool_registry (your approval is required in the chat output).'))}</p>`;
     return;
   }
@@ -47,12 +59,23 @@ export function renderToolManager() {
       <div class="tuner-tool-head">
         <button type="button" class="tuner-tool-name" data-act="read"><code>${esc(tool.name)}</code></button>
         <span class="tuner-tool-kind">${esc(tool.handler?.kind || '')}</span>
+        ${tool.risk === 'medium' ? `<span class="tuner-tool-kind warn">${esc(t('中风险', 'medium risk'))}</span>` : ''}
+        ${tool.enabled === false ? `<span class="tuner-tool-kind">${esc(t('已停用', 'disabled'))}</span>` : ''}
         <button type="button" class="tuner-mini" data-act="toggle">${esc(tool.enabled === false ? t('启用', 'Enable') : t('停用', 'Disable'))}</button>
         <button type="button" class="tuner-mini danger" data-act="delete">${esc(t('删除', 'Delete'))}</button>
       </div>
       <div class="tuner-tool-desc">${esc(tool.description)}</div>${detail}
     </div>`;
   }).join('');
+  const bindPending = () => {
+    note?.querySelectorAll('[data-act][data-pending]').forEach((b) => b.addEventListener('click', () => {
+      const token = b.dataset.pending || '';
+      if (b.dataset.act === 'approve') approvePending(token, { autoRun: true });
+      else denyPending(token);
+      renderToolManager();
+    }));
+  };
+  bindPending();
   root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
     const name = b.closest('[data-tool]')?.dataset.tool || '';
     const act = b.dataset.act;

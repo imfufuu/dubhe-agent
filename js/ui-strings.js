@@ -498,6 +498,8 @@ export const UI_STRINGS = {
   "ZIP 打包带走": "Take your files as ZIP",
   "首页": "Home",
   "打开对话": "Open the app",
+  "打开菜单": "Open menu",
+  "关闭菜单": "Close menu",
   "更新日志与协议。": "Changelog & agreements.",
   "查看 V1.9 Stable 的重点更新、历史版本概览，以及使用本应用前应了解的协议、使用规范与隐私约定。": "Review the V1.9 Stable highlights, release history, and the agreement, usage policy, and privacy terms to know before using the app.",
   "独立项目声明：": "Independent project:",

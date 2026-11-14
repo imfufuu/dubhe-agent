@@ -444,7 +444,11 @@ test('助手气泡的整轮耗时与完成时间会写回并经刷新持久恢�
   assert.match(timing, /store\.save\?\.\(true\)/);
   assert.match(foot, /const clock = message\.durationMs != null \? fmtClock\(message\.durationMs\) : '';/);
   assert.doesNotMatch(foot, /toolCalls && message\.toolCalls\.length/);
-  assert.match(ui, /durationMs: m\.durationMs, thinkingBlocks: m\.thinkingBlocks/);
+  // 2026-11-14：导出/导入映射搬到 ui-session-io.js（ui.js 有 3000 行硬上限）
+  const io = read('../js/ui-session-io.js');
+  assert.match(io, /durationMs: m\.durationMs, thinkingBlocks: m\.thinkingBlocks/);
+  assert.match(io, /appVersion: APP_VERSION/, '导出文件带版本号（第 13 条）');
+  assert.match(io, /summary: \{/, '导出文件带记录摘要（第 13 条）');
   assert.match(state, /durationMs: m\.durationMs/);
   assert.match(state, /ts: m\.ts/);
   assert.doesNotMatch(state, /turnDurationMs/);

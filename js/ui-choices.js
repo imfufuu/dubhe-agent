@@ -1,4 +1,4 @@
-import { $, $$, esc } from './ui-markdown.js?v=2026.10.25.1';
+import { $, $$, esc, renderMarkdownInline } from './ui-markdown.js?v=2026.10.25.1';
 import { getGateway } from './gateway-registry.js?v=2026.10.25.1';
 import { isOfflineModelId } from './offline-model-config.js';
 import { uiText as t } from './locale.js';
@@ -6,8 +6,9 @@ import { uiText as t } from './locale.js';
 // Read-only summaries survive message repaint and session reload.
 export function choiceSummaryHtml(items, ignored = false) {
   if (ignored) items = items.map(item => ({ ...item, answer: t('未回答', 'Not answered') }));
+  // 第 12 条：摘要里的问题与答案都按行内 Markdown 渲染（**加粗**、`代码`、链接不再显示原文）
   return `<div class="choice-result-title">${esc(ignored ? t('未回答选择框', 'Choices not answered') : t('选择摘要', 'Choice summary'))}</div>` + items.map(item =>
-    `<div class="choice-result-row"><div class="choice-result-question">${esc(item.question)}</div><div>${esc(item.other || item.answer || t('未选择', 'Not selected'))}</div></div>`).join('');
+    `<div class="choice-result-row"><div class="choice-result-question">${renderMarkdownInline(item.question)}</div><div class="choice-result-answer">${renderMarkdownInline(item.other || item.answer || t('未选择', 'Not selected'))}</div></div>`).join('');
 }
 const choiceReplyText = items => items.map(x => `${x.question}\n${x.other || x.answer || t('未选择', 'Not selected')}`).join('\n\n');
 export function installChoiceHandler({ root, store, agent, getBusy, openKeyModal, toast }) {
@@ -23,8 +24,36 @@ export function installChoiceHandler({ root, store, agent, getBusy, openKeyModal
     $('[data-choice-back]', box).disabled = idx === 0;
     $('[data-choice-progress]', box).textContent = `${idx + 1} / ${blocks.length}`;
     $('[data-choice-next]', box).hidden = idx === blocks.length - 1;
-    $('[data-choice-summary]', box).innerHTML = blocks.map((b, i) => answers[i] ? `<button type="button" class="choice-pill" data-choice-jump="${i}"><b>${i + 1}</b>${esc(answers[i])}</button>` : '').join('');
+    $('[data-choice-summary]', box).innerHTML = blocks.map((b, i) => answers[i] ? `<button type="button" class="choice-pill" data-choice-jump="${i}"><b>${i + 1}</b>${renderMarkdownInline(answers[i])}</button>` : '').join('');
+    const dots = $('[data-choice-dots]', box);
+    if (dots) [...dots.children].forEach((d, i) => { d.classList.toggle('on', i === idx); d.classList.toggle('done', !!String(answers[i] || '').trim()); });
   }
+  // 第 17 条：键盘操作 —— 数字键选当前题的第 N 个选项，Enter 下一题/提交，Alt+←/→ 翻页
+  root.addEventListener('keydown', e => {
+    const box = e.target.closest?.('.choice-box');
+    if (!box || !root.contains(box)) return;
+    const blocks = $$('.choice-qblock', box);
+    const idx = Number(box.dataset.choiceStep || 0);
+    const block = blocks[idx];
+    if (!block) return;
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const opts = $$('[data-choice-send]', block);
+      const target = opts[Number(e.key) - 1];
+      if (target) { e.preventDefault(); target.click(); }
+      return;
+    }
+    if (e.key === 'Enter' && e.target.tagName !== 'INPUT') {
+      e.preventDefault();
+      const nextBtn = $('[data-choice-next]', box);
+      if (nextBtn && !nextBtn.hidden) nextBtn.click(); else $('[data-choice-submit]', box)?.click();
+      return;
+    }
+    if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      const go = e.key === 'ArrowRight' ? $('[data-choice-next]', box) : $('[data-choice-back]', box);
+      if (go && !go.disabled && !go.hidden) go.click();
+    }
+  });
   root.addEventListener('input', e => {
     const input = e.target.closest?.('.choice-other');
     if (!input || !root.contains(input) || !input.value.trim()) return;

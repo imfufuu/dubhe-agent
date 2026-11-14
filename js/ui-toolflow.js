@@ -122,11 +122,17 @@ export function paintKnowledgeFold(wrap, m, afterEl, { msgsAll, msgNodes, syncFi
     if (node) { node.remove(); syncAssistantShell(wrap); }
     return $('.searched-library', wrap) || afterEl;
   }
+  // 2026-11-14：只显示分区（「· rendering」）而丢掉关键词，是因为真实调用里 query 不一定落在
+  // args.query（半截 JSON / 别名 q / keywords / prompt）。逐个候选键回退，最后再解 __raw；
+  // 关键词与分区分开拼，缺一个就只显示另一个，避免出现开头的「· 」。
   const queries = [...new Set(calls.map((c) => {
     const args = c.args && typeof c.args === 'object' ? c.args : {};
-    const q = String(args.query || '').trim() || decodeRawJsonString(String(args.__raw || ''), 'query');
-    const topic = String(args.topic || '').trim();
-    return topic ? `${q} · ${topic}` : q;
+    const raw = String(args.__raw || '');
+    const q = ['query', 'q', 'keywords', 'keyword', 'search', 'prompt']
+      .map((k) => String(args[k] ?? '').trim())
+      .find(Boolean) || ['query', 'q', 'keywords'].map((k) => decodeRawJsonString(raw, k)).find(Boolean) || '';
+    const topic = String(args.topic || '').trim() || decodeRawJsonString(raw, 'topic');
+    return [q, topic].filter(Boolean).join(' · ');
   }).filter(Boolean))];
   if (!node) {
     node = el('div', 'searched-library');
@@ -505,4 +511,27 @@ if (pct != null) {
   // Unknown fallback/initialization: retain the last known bar, rather than resetting it.
   bar.setAttribute('aria-busy', 'true');
 }
+}
+
+/** 第 27 条：同一工具名的连续调用合并成一行；展开后仍是逐条 COMMAND / STDOUT 窗口。 */
+export function groupCommandCalls(calls = []) {
+  const groups = [];
+  for (const t of calls) {
+    const prev = groups[groups.length - 1];
+    if (prev && prev.name === t.name) { prev.items.push(t); continue; }
+    groups.push({ name: t.name, items: [t] });
+  }
+  return groups;
+}
+
+/** 第 28 条：正文到来时收起 sticky 的主工具菜单；只收自动展开的折叠与子项，手动展开的不动。 */
+export function collapseStickyToolMenus(root) {
+  if (!root) return 0;
+  const folds = [...root.querySelectorAll('.ran-commands[data-sticky="1"]')];
+  for (const fold of folds) {
+    delete fold.dataset.sticky;
+    if (fold._userToggle == null) fold.classList.remove('expanded');
+    for (const chip of fold.querySelectorAll('.tool-call-chip')) if (chip._userToggle == null) chip.classList.remove('expanded');
+  }
+  return folds.length;
 }

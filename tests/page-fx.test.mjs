@@ -80,8 +80,11 @@ test('theme-boot runs before all styles on every rendered page; shared sheet is 
   assert.doesNotMatch(home, /<meta name="view-transition"/);
   assert.match(pageFxCss, /html\.fx-leaving::before/);
   assert.match(pageFxCss, /html\.fx-entering::before/);
-  assert.match(pageFxCss, /@keyframes fx-wipe-cover/);
-  assert.match(pageFxCss, /@keyframes fx-wipe-reveal/);
+  // 跨页过渡是「淡到背景色 → 淡回内容」，不再有扫场位移
+  assert.match(pageFxCss, /@keyframes fx-fade-cover/);
+  assert.match(pageFxCss, /@keyframes fx-fade-reveal/);
+  assert.equal(/fx-wipe-cover/.test(pageFxCss), false, '扫场关键帧应已删除');
+  assert.match(pageFxCss, /--fx-veil:\s*var\(--bg/, '遮罩色直接取页面背景色');
 });
 
 test('theme-boot prefers a valid shared theme, then valid legacy, then saved app state', () => {

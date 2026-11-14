@@ -33,7 +33,7 @@ const cfg = await import('../js/config.js');
 const api = await import('../js/api.js?v=2026.10.25.1');
 // V1.7.1：ui.js 已拆出 ui-files-panel.js / ui-lightbox.js / quickviz.js。源码级断言（grep 字符串）
 // 一律读「UI 层整体」，拆分不应改变这些契约；只需精确到某个文件的断言请直接 readFileSync 该文件。
-const UI_SOURCE_PARTS = ['../js/ui.js', '../js/ui-message-scroll.js', '../js/ui-common.js', '../js/ui-language-costs.js', '../js/ui-choices.js', '../js/ui-toolflow.js', '../js/ui-editpreview.js', '../js/ui-markdown.js', '../js/ui-model-picker.js', '../js/ui-popovers.js', '../js/ui-command-palette.js', '../js/ui-system-commands.js', '../js/ui-files-panel.js', '../js/ui-lightbox.js', '../js/ui-attachments.js', '../js/ui-capability.js', '../js/quickviz.js', '../js/ui-rollback-fx.js', '../js/ui-file-viewer.js', '../js/ui-gateway-key.js', '../js/ui-welcome-motion.js', '../js/ui-reasoning-motion.js'];
+const UI_SOURCE_PARTS = ['../js/ui.js', '../js/ui-message-scroll.js', '../js/ui-common.js', '../js/ui-language-costs.js', '../js/ui-choices.js', '../js/ui-session-io.js', '../js/ui-toolflow.js', '../js/ui-editpreview.js', '../js/ui-markdown.js', '../js/ui-model-picker.js', '../js/ui-popovers.js', '../js/ui-command-palette.js', '../js/ui-system-commands.js', '../js/ui-files-panel.js', '../js/ui-lightbox.js', '../js/ui-attachments.js', '../js/ui-capability.js', '../js/quickviz.js', '../js/ui-rollback-fx.js', '../js/ui-file-viewer.js', '../js/ui-gateway-key.js', '../js/ui-welcome-motion.js', '../js/ui-reasoning-motion.js'];
 function readUiSource() {
   const fsp = _fs;
   return UI_SOURCE_PARTS.map((rel) => fsp.readFileSync(new URL(rel, import.meta.url), 'utf8')).join('\n');
@@ -855,10 +855,13 @@ test('第 4 条：工具详情三窗口（COMMAND / STDOUT / STDERR）、逐条�
   assert.match(agentSrc, /call\.name === 'search_web' && \['ok', 'error'\]\.includes\(call\.status\)/, 'Agent 也以 search_web 的明确状态优先，不扫描成功回退文案');
   const ui = readUiSource();
   assert.doesNotMatch(ui, /chip-json|入参<\/button>|出参<\/button>/, '入参 / 出参按钮已移除');
-  assert.match(ui, /const groups = mergedCalls\.map\(\(t\) => \(\{ name: t\.name, items: \[t\] \}\)\);/, '逐条展开，不按工具名合并 ×N');
+  // 第 27 条（2026-11-14）：同名连续调用合并成一行；展开后仍是逐条 COMMAND / STDOUT 窗口
+  assert.match(ui, /const groups = groupCommandCalls\(mergedCalls\);/, '同名连续调用合并成一行');
+  assert.match(fsp.readFileSync(new URL('../js/ui-toolflow.js', import.meta.url), 'utf8'), /export function groupCommandCalls/, '合并在 ui-toolflow.js 实现，便于单测');
   assert.match(ui, /const anyRunning = children\.some\(\(chip\) => chip\.classList\.contains\('running'\)\);/);
   assert.match(ui, /fold\.classList\.toggle\('live', getBusy\(\) && anyRunning && fold\._userToggle !== false\);/, '.live 也只在执行中（它会强制显示详情）');
-  assert.match(ui, /fold\.classList\.toggle\('expanded', autoOpen\);/);
+  // 第 28 条：跑完保持展开（sticky），下一段正文到来才收起
+  assert.match(ui, /fold\.classList\.toggle\('expanded', autoOpen \|\| \(allDone && fold\.dataset\.sticky === '1'\)\);/);
   assert.match(ui, /liveToolCallIds/, '执行中状态跨重绘保留');
 });
 
@@ -4817,12 +4820,18 @@ test('模型列表以热门/Popular、低价/Cheap 标记；不显示新收录�
   assert.match(css, /\.badge\.hot/);
   assert.match(css, /\.badge\.cheap/);
 });
-test('glm-5.3-flash-free 从菜单隐藏；网关返回也滤掉', async () => {
-  const fsp = await import('node:fs');
+// 2026-11-14（第 14 条）：三个福利版（*-free）正式上架并标「低价」——它们仍会微量扣费，所以不是免费标签。
+test('TeamoRouter 福利版（*-free）上架并标低价，不再从菜单隐藏', async () => {
   const ui = readUiSource();
-  assert.equal(cfg.FALLBACK_MODELS.some((m) => m.id === 'glm-5.3-flash-free'), false);
+  for (const id of ['glm-5.3-flash-free', 'deepseek-v4-flash-free', 'deepseek-flash-free']) {
+    const m = cfg.FALLBACK_MODELS.find((x) => x.id === id);
+    assert.ok(m, `${id} 应出现在菜单模型列表里`);
+    assert.equal(m.cheap, true, `${id} 应带低价标记`);
+    assert.equal(m.hidden, undefined, `${id} 不应被 hidden 过滤`);
+    assert.ok(m.priceNote && /微量扣费|低价/.test(m.priceNote), `${id} 必须有「仍会扣费」的价格说明`);
+  }
   assert.ok(cfg.FALLBACK_MODELS.some((m) => m.id === 'glm-5.3-flash'), '付费 flash 仍在');
-  assert.match(ui, /HIDDEN_MODELS = new Set\(\['glm-5.3-flash-free', 'deepseek-v4-flash-free', 'deepseek-flash-free'\]\)/);
+  assert.match(ui, /const HIDDEN_MODELS = new Set\(\);/, '菜单不再隐藏福利版');
   assert.match(ui, /HIDDEN_MODELS\.has\(m\.id\)/);
   assert.match(ui, /HIDDEN_MODELS\.has\(store\.state\.model\)/);
 });
@@ -6061,8 +6070,9 @@ test('Req 3：全模型官方价格查询（识图与生图单独处理）与单
 
   // 新增国产模型使用供应商公开标准价；CNY 价目归一到 USD 内部口径，界面再按语言显示。
   const catalog = await import('../js/model-catalog.js');
-  assert.equal(catalog.TEAMOROUTER_CONFIRMED_MODEL_IDS.length, 58);
-  assert.equal(new Set(catalog.TEAMOROUTER_CONFIRMED_MODEL_IDS).size, 58, 'TeamoRouter 确认清单无重复');
+  // 2026-11-14：新增 Gemini 4 三款 + 三个福利版（*-free），58 → 62
+  assert.equal(catalog.TEAMOROUTER_CONFIRMED_MODEL_IDS.length, 62);
+  assert.equal(new Set(catalog.TEAMOROUTER_CONFIRMED_MODEL_IDS).size, 62, 'TeamoRouter 确认清单无重复');
   const mergedConfirmed = catalog.mergeAvailableModels([], [], true, { gatewayId: 'teamorouter' });
   for (const id of catalog.TEAMOROUTER_CONFIRMED_MODEL_IDS) {
     assert.ok(catalog.MODEL_CATALOG_BY_ID.has(id), `${id} 应有目录数据`);
@@ -6604,7 +6614,7 @@ test('2026.9.30.6 八项体验与渲染升级（空状态隐藏最新输出、re
   assert.match(docsHtml, /function moveTabIndicator/, '指示器按激活标签几何定位');
   assert.match(docsHtml, /\.doc-tabs \{ position: sticky/, '标签条应吸顶');
   assert.match(docsHtml, /<a class="nav-link nav-home" href="\.\/index\.html\?view=nav">首页<\/a>/);
-  assert.match(docsHtml, /<button id="theme-toggle" class="nav-link" type="button">外观<\/button>\s*<a class="cta" href="\.\/app\.html">打开对话<\/a>/);
+  assert.match(docsHtml, /<button id="theme-toggle" class="nav-link" type="button">外观<\/button>\s*<a class="cta" href="\.\/app\.html">打开工作台<\/a>/);
   assert.equal((docsHtml.match(/class="nav-link doc-tab"/g) || []).length, 6, '六个分区标签（更新日志 / 用户协议 / 使用规范 / 服务条款 / 隐私政策 / 价目表）');
   assert.match(docsHtml, /<a class="nav-link doc-tab" href="#usage" data-page="usage">/, '使用规范为独立分区标签');
   assert.match(docsHtml, /<section class="page" id="page-usage">/, '使用规范是独立页面，不与用户协议混排');
@@ -6644,8 +6654,10 @@ test('2026.10.24：支持固定对话目录（DeepSeek 两个免费档继续下�
     assert.ok(fallbackIds.has(id), `FALLBACK_MODELS 缺少模型：${id}`);
   }
   const chatModels = cfg.FALLBACK_MODELS.filter((m) => m.id !== cfg.SMART_ROUTER_ID && !cfg.isImageModel(m.id));
-  assert.equal(chatModels.length, 58, '排除智能路由、识图/生图专用模型后应恰好包含用户确认的 55 个固定对话模型（不含 DeepSeek 免费档）');
-  assert.ok(!fallbackIds.has('deepseek-v4-flash-free') && !fallbackIds.has('deepseek-flash-free'), 'DeepSeek 两个免费模型必须下架');
+  // 2026-11-14（第 14 条）：福利版（*-free）正式上架，对话模型 58 → 61
+  assert.equal(chatModels.length, 61, '排除智能路由、识图/生图专用模型后的固定对话模型数（含三个福利版）');
+  assert.ok(fallbackIds.has('deepseek-v4-flash-free') && fallbackIds.has('deepseek-flash-free') && fallbackIds.has('glm-5.3-flash-free'),
+    '三个福利版必须上架（标低价，而不是免费）');
 
   // Claude 与 GPT 新模型热度与组内版本优先级排序验证
   const anthropic = cfg.sortModelsInFamily(cfg.FALLBACK_MODELS.filter((m) => m.provider === 'Anthropic'));
@@ -9141,18 +9153,20 @@ test('智能路由器对用户一律显示 smart_router：模型按钮 / 下拉�
   assert.match(pop, /modelDisplayName\(headModel\)/);
 });
 
-group('2026.10.5.18：下架 DeepSeek 免费档 / analyze_video 视频识别 / 设置页识图·视频模型 / 启动屏网络明细');
+group('2026.11.14：福利版（*-free）正式上架并标低价 / 不允许自动路由占用 / 价目表按实付价列示');
 
-test('DeepSeek 两个免费模型从所有入口消失：FALLBACK_MODELS、价目表、智能路由候选、UI 兜底隐藏', async () => {
+test('福利版在所有入口一致：FALLBACK_MODELS 与价目表都有，价格是实付微价，且不进智能路由候选', async () => {
   const fsp = await import('node:fs');
   const pricing = await import('../js/pricing.js');
   const router = fsp.readFileSync(new URL('../js/smartrouter.js', import.meta.url), 'utf8');
-  for (const id of ['deepseek-v4-flash-free', 'deepseek-flash-free']) {
-    assert.ok(!cfg.FALLBACK_MODELS.some((m) => m.id === id), `${id} 仍在 FALLBACK_MODELS`);
-    assert.equal(pricing.MODEL_PRICING[id], undefined, `${id} 仍在价目表`);
-    assert.ok(!router.includes(`'${id}'`), `${id} 仍在智能路由候选`);
+  for (const id of ['deepseek-v4-flash-free', 'deepseek-flash-free', 'glm-5.3-flash-free']) {
+    assert.ok(cfg.FALLBACK_MODELS.some((m) => m.id === id), `${id} 应在菜单里（第 14 条）`);
+    const p = pricing.MODEL_PRICING[id];
+    assert.ok(p && p.input > 0 && p.output > 0, `${id} 应有实付微价（不是 0，也不是官方标准价）`);
+    assert.ok(p.input < 0.01 && p.output < 0.01, `${id} 价格量级应为网关报表的实付微价`);
+    assert.ok(!router.includes(`'${id}'`), `${id} 不应进智能路由自动候选`);
   }
-  assert.match(readUiSource(), /HIDDEN_MODELS = new Set\(\['glm-5.3-flash-free', 'deepseek-v4-flash-free', 'deepseek-flash-free'\]\)/);
+  assert.match(readUiSource(), /const HIDDEN_MODELS = new Set\(\)/);
 });
 
 test('识图 / 视频识别模型表：只给少数有特点的档位，默认值合法，resolve 对未知 id 回退默认', () => {
@@ -11066,12 +11080,13 @@ test('生图模型选择器迁到设置 → 多模态模型：模型菜单无 dd
 
 test('Edited Files 标题大小写；其余折叠头文案保持既有用词', async () => {
   const { editFoldLabel } = await import('../js/editpreview.js');
-  assert.equal(editFoldLabel(1), 'Edited File'); assert.equal(editFoldLabel(2), 'Edited Files 2'); assert.equal(editFoldLabel(3), 'Edited Files 3');
+  // 第 20 条（2026-11-14）：首字母小写
+  assert.equal(editFoldLabel(1), 'Edited file'); assert.equal(editFoldLabel(2), 'Edited files 2'); assert.equal(editFoldLabel(3), 'Edited files 3');
   assert.equal(editFoldLabel(1, { live: true }), 'Writing file'); assert.equal(editFoldLabel(2, { live: true }), 'Writing files 2');
   const ui = readUiSource();
   assert.match(ui, /total === 1 \? 'Ran command' : `Ran commands \$\{total\}`/);
   assert.match(ui, /'Explored file', 'Explored files'/);
-  for (const bad of ['Edited File', 'Editing File', 'Explored File', 'Ran Command']) assert.ok(!new RegExp(`'${bad}s?'`).test(ui), `${bad} 不应再出现在界面文案里`);
+  for (const bad of ['Edited File', 'Edited Files', 'Editing File', 'Explored File', 'Ran Command']) assert.ok(!new RegExp(`'${bad}s?'`).test(ui), `${bad} 不应再出现在界面文案里`);
 });
 
 group('2026.10.5.35：显式 turn pipeline / Nano Banana 2.1 实测 ID / 模型菜单限高 / 能力表迁入设置页');

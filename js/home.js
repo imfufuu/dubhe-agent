@@ -2,6 +2,8 @@ import { registerOfflineCache } from './register-cache.js';
 import { installSmoothDetails } from './ui-motion.js?v=2026.10.25.1';
 import { installLanguage } from './ui-language.js?v=2026.10.25.1';
 installLanguage();
+import { installNavMenu } from './home-nav.js';  // 顶栏决不换行：放不下折成菜单
+installNavMenu();
 import { readThemePreference, writeThemePreference, THEME_STORAGE_KEY, LEGACY_HOME_THEME_KEY } from './theme.js';
 import { TRACK } from './home-beats.js';
 
@@ -786,14 +788,5 @@ void initialView;
 finishOpen(true);
 prefetchAudio();
 
-// 首屏鼠标光晕：只在支持精细指针且未开启减少动态效果时启用
-{
-  const heroEl = document.getElementById('hero');
-  if (heroEl && !reduce && window.matchMedia && matchMedia('(pointer: fine)').matches) {
-    heroEl.addEventListener('pointermove', (e) => {
-      const r = heroEl.getBoundingClientRect();
-      heroEl.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
-      heroEl.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
-    }, { passive: true });
-  }
-}
+// 第 25 条：首屏跟随鼠标的紫色光晕已撤掉，pointermove 监听一并移除（减少动态效果判断仍在别处使用）
+void reduce;

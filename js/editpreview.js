@@ -294,7 +294,8 @@ export function pathsOfEdits(toolCalls = []) {
 export function editFoldLabel(count, { live = false } = {}) {
   const n = Number(count) || 0;
   if (live) return n === 1 ? 'Writing file' : `Writing files ${n}`;
-  return n === 1 ? 'Edited File' : `Edited Files ${n}`;
+  // 2026-11-14：label 里的 file(s) 用小写，与「Explored files」「Ran command」等行保持同一节奏。
+  return n === 1 ? 'Edited file' : `Edited files ${n}`;
 }
 
 /**

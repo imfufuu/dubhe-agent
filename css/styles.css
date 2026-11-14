@@ -3788,3 +3788,37 @@ html[data-flags-ready="pending"] .md-flag::after {
 .tuner-env-row .tuner-sub { margin-top: 0; flex: 0 0 auto; }
 .choice-checkbox { display: inline-block; width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 3px; margin-right: 6px; vertical-align: -2px; }
 .choice-opt.selected .choice-checkbox { background: currentColor; box-shadow: inset 0 0 0 2px var(--bg); }
+
+/* 自注册工具面板（2026-11-14）：待确认票据的内联兜底入口 + 状态徽标 */
+.tool-manager-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tool-manager-pending > span { color: var(--warn); }
+.tool-manager-pending .tuner-mini { margin-left: 0; }
+.tuner-tool-kind.warn { color: var(--warn); border-color: var(--warn); }
+
+/* 第 23 条：弱模型告知（斜体，跟在模型卡片标签后） */
+.dd-item-note { display: block; margin-top: 2px; font-size: var(--ui-fs-9px, 9px); font-style: italic; color: var(--fg-3); }
+
+/* 第 17 条：选择框微优化 —— 步骤点、答案摘要与选项的键盘提示 */
+.choice-dots { display: inline-flex; gap: 4px; margin: 0 8px; }
+.choice-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); transition: background .18s, transform .18s; }
+.choice-dots i.done { background: var(--fg-3); }
+.choice-dots i.on { background: var(--fg); transform: scale(1.25); }
+.choice-opt:focus-visible, .choice-submit:focus-visible, .choice-next:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.choice-result-row .choice-result-answer { color: var(--fg); }
+.choice-result-row .choice-result-answer code { font-family: var(--mono); font-size: .95em; }
+
+/* 第 5 条：项目模式顶部三枚操作按钮（运行 / 停止 / 输出）与对话页 pill 同一套度量：
+   同高、同宽、同字号，图标与文字居中对齐——之前宽度随文案跳动，和对话页放一起像两套系统。 */
+.pm-top .pm-btn.pm-act {
+  --pm-act-w: 104px;
+  min-width: var(--pm-act-w); height: 32px; padding: 0 14px;
+  justify-content: center; gap: 6px; font-size: 12px; line-height: 1;
+  flex: 0 0 auto;
+}
+.pm-top .pm-btn.pm-act > svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.pm-top .pm-btn.pm-act[hidden] { display: none !important; }
+/* 保存 / 关闭是图标型随动按钮，不参与等宽 */
+.pm-top .pm-btn:not(.pm-act) { height: 32px; padding: 0 12px; font-size: 12px; }
+@media (max-width: 720px) {
+  .pm-top .pm-btn.pm-act { --pm-act-w: 84px; padding: 0 10px; }
+}

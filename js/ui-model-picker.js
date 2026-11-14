@@ -17,7 +17,7 @@ import { fetchModels, isCnUnavailableModel } from './api.js?v=2026.10.25.1';
 import { gatewayBase, GATEWAY_CN } from './endpoint.js';
 import { effectiveApiKey } from './adminkey.js';
 import { formatRate } from './pricing.js';
-import { cfModelTags } from './cloudflare-ai-catalog.js';
+import { cfModelTags, cfWeakModel, CF_WEAK_NOTICE_ZH, CF_WEAK_NOTICE_EN } from './cloudflare-ai-catalog.js';
 import { USD_TO_CNY_RATE, USD_TO_CNY_RATE_DATE } from './currency.js';
 import { isNetworkOffline } from './offline-network.js';
 import { OFFLINE_MODEL_DISPLAY_NAME, OFFLINE_MODEL_ID, OFFLINE_MODEL_PROVIDER_EN, OFFLINE_MODEL_PROVIDER_ZH, isOfflineModelId } from './offline-model-config.js';
@@ -30,7 +30,8 @@ export function installModelPicker({ store, agent, toast, getBusy, openKeyModal,
   const ddMenu = $('#model-menu');
   const ddSearch = $('#model-search');
   // 网关仍可能返回已下线的福利档；本地兜底表删了也不够，这里再挡一层。
-  const HIDDEN_MODELS = new Set(['glm-5.3-flash-free', 'deepseek-v4-flash-free', 'deepseek-flash-free']); // 后两者已从 FALLBACK_MODELS 删除，这里兜底防网关 /v1/models 再塞回来
+  // 福利版（*-free）现在按「低价」正式上架（第 14 条），不再隐藏；保留空集合避免调用点改动。
+  const HIDDEN_MODELS = new Set();
   const LOCAL_PROVIDER_ICON = LOCAL_PROVIDER_ICON_SVG;
   // 对话模型列表：过滤掉生图模型（只能由主智能体通过 generate_image 工具调用，
   // 直接选中会绕过工具循环、破坏 Agent 特性；网关 /v1/models 里带它们时也照样隐藏）
@@ -250,7 +251,7 @@ export function installModelPicker({ store, agent, toast, getBusy, openKeyModal,
                   ${cfModelTags(m.id).map((tag) => tag === 'popular'
                     ? `<span class="badge hot" title="${localeText('应用精选的流行模型，非实时使用量排行', 'App-curated popular model, not a live usage ranking')}">${localeText('流行', 'Popular')}</span>`
                     : `<span class="badge cheap" title="${esc(cheapBadgeTitle)}">${localeText('低价', 'Cheap')}</span>`).join('')}
-                </span>`
+                </span>${cfWeakModel(m.id) ? `<span class="dd-item-note">${esc(localeText(CF_WEAK_NOTICE_ZH, CF_WEAK_NOTICE_EN))}</span>` : ''}`
               : `<span class="dd-item-id mono">${esc(m.id)}</span>
               <span class="dd-item-badges">
                 ${hot ? `<span class="badge hot" title="${localeText('应用精选热门，非实时使用量排行', 'App-curated popular pick, not a live usage ranking')}">${localeText('热门', 'Popular')}</span>` : ''}

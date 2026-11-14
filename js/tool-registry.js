@@ -8,16 +8,30 @@
 //     Agent 只能拿到「待确认请求」，批准动作只存在于 UI，工具侧不提供 approve；
 //   · 最多 24 个工具 / 64 KiB，本地持久化，可按名称读取完整定义（含 handler 配置）审计。
 // 纯逻辑模块：浏览器用 localStorage，Node 测试环境自动退回内存存储。
-import { reviewToolCode } from './tool-code-review.js';
+import { reviewToolCode, wrapBareToolBody, TOOL_CODE_SHAPE_HINT } from './tool-code-review.js';
 import { runToolCode } from './tool-code-runtime.js';
 
 const STORAGE_KEY = 'dubhe.agent.self-tools.v1';
-const MAX_TOOLS = 24;
+export const MAX_TOOLS = 24; // 上限对外公开：UI 计数直接用它，避免两处常量漂移
+
 const MAX_BYTES = 64 * 1024;
 const APPROVAL_TTL_MS = 5 * 60 * 1000;
 const NAME_RE = /^custom_[a-z0-9_]{1,48}$/;
 export const HANDLER_KINDS = Object.freeze(['constant', 'text_template', 'text_transform', 'calculator', 'timestamp', 'echo', 'code']);
 const TRANSFORM_OPS = Object.freeze(['upper', 'lower', 'trim', 'reverse', 'length', 'json']);
+// 模型几乎不会写 'upper'，它写 'uppercase' / 'toUpperCase' / '小写'。别名归一，别让注册因为措辞失败。
+const TRANSFORM_ALIASES = Object.freeze({
+  upper: 'upper', uppercase: 'upper', upcase: 'upper', touppercase: 'upper', '大写': 'upper',
+  lower: 'lower', lowercase: 'lower', downcase: 'lower', tolowercase: 'lower', '小写': 'lower',
+  trim: 'trim', strip: 'trim', '去空格': 'trim',
+  reverse: 'reverse', '反转': 'reverse',
+  length: 'length', len: 'length', count: 'length', '长度': 'length',
+  json: 'json', stringify: 'json',
+});
+export function normalizeTransformOp(op) {
+  const key = String(op || '').trim().toLowerCase();
+  return TRANSFORM_ALIASES[key] || '';
+}
 
 let memoryStore = null;
 let hooks = { onApprovalRequest: null };
@@ -119,19 +133,36 @@ function validateDefinition(def) {
   if (Object.keys(props).length > 16) throw new Error('参数最多 16 个');
   for (const [key, spec] of Object.entries(props)) {
     if (!/^[a-z0-9_]{1,32}$/.test(key)) throw new Error(`参数名不合法：${key}`);
-    if (!['string', 'number', 'integer', 'boolean'].includes(String(spec?.type || ''))) throw new Error(`参数 ${key} 的 type 不合法`);
+    const ptype = String(spec?.type || '').trim();
+    if (ptype && !['string', 'number', 'integer', 'boolean'].includes(ptype)) throw new Error(`参数 ${key} 的 type 不合法（只能 string / number / integer / boolean）`);
+    props[key] = { ...(spec && typeof spec === 'object' ? spec : {}), type: ptype || 'string' };
   }
   let handler = def.handler && typeof def.handler === 'object' ? def.handler : null;
   if (!handler || !HANDLER_KINDS.includes(handler.kind)) throw new Error(`handler.kind 必须是 ${HANDLER_KINDS.join(' / ')} 之一`);
   if (handler.kind === 'code') {
     // 第一道门：安全部门静态初审。未通过的代码连用户确认环节都进不去。
-    const src = String(handler.code || '');
+    const wrapped = wrapBareToolBody(handler.code || '');
+    const src = wrapped.code;
     const review = reviewToolCode(src);
     if (!review.approved) throw new Error(`安全初审未通过：${review.reasons.join('；')}`);
-    handler = { ...handler, code: src, review: { policy: review.policy, approved: true, checkedAt: review.checkedAt } };
+    handler = { ...handler, code: src, ...(wrapped.wrapped ? { autoWrapped: true } : {}), review: { policy: review.policy, approved: true, checkedAt: review.checkedAt } };
   }
   if (handler.kind === 'text_template' && (typeof handler.template !== 'string' || handler.template.length > 2000)) throw new Error('text_template 需要不超过 2000 字符的 template');
-  if (handler.kind === 'text_transform' && !TRANSFORM_OPS.includes(handler.op)) throw new Error(`text_transform.op 必须是 ${TRANSFORM_OPS.join(' / ')} 之一`);
+  if (handler.kind === 'text_transform') {
+    const op = normalizeTransformOp(handler.op);
+    if (!op) throw new Error(`text_transform.op 必须是 ${TRANSFORM_OPS.join(' / ')} 之一（也接受 uppercase / lowercase 等写法）`);
+    handler = { ...handler, op };
+  }
+  // handler 里可以带常量：calculator 的算式、timestamp 的时区、text_transform 的输入文本。
+  // 没有这条，注册一个「算固定公式」的工具就只能靠调用方每次再传一遍参数。
+  if (handler.kind === 'calculator') {
+    // 算式可以固定在 handler 里（然后调用不带参数），也可以留空由调用方每次传 expression。
+    const expression = String(handler.expression ?? handler.formula ?? '').trim();
+    if (expression) { safeArithmetic(expression); handler = { ...handler, expression }; }
+    else if (handler.formula !== undefined) delete handler.formula;
+  }
+  if (handler.kind === 'text_transform' && handler.text !== undefined) handler = { ...handler, text: String(handler.text).slice(0, 2000) };
+  if (handler.kind === 'timestamp' && handler.timezone !== undefined) handler = { ...handler, timezone: String(handler.timezone).slice(0, 64) };
   if (handler.kind === 'constant' && typeof handler.value !== 'string') throw new Error('constant 需要字符串 value');
   if (typeof handler.config === 'string' && handler.config.length > 2000) throw new Error('handler 配置过长');
   const risk = def.risk === 'medium' ? 'medium' : 'low';
@@ -285,7 +316,7 @@ export function invokeRegisteredTool(name, args = {}, { confirmToken = '' } = {}
     case 'constant': return String(h.value || '');
     case 'text_template': return renderTemplate(h.template || '', a);
     case 'text_transform': {
-      const text = String(a.text ?? a.value ?? '');
+      const text = String(a.text ?? a.value ?? h.text ?? '');
       switch (h.op) {
         case 'upper': return text.toUpperCase();
         case 'lower': return text.toLowerCase();
@@ -296,9 +327,9 @@ export function invokeRegisteredTool(name, args = {}, { confirmToken = '' } = {}
         default: throw new Error('未知的 text_transform 操作');
       }
     }
-    case 'calculator': return String(safeArithmetic(String(a.expression ?? '')));
+    case 'calculator': return String(safeArithmetic(String(a.expression ?? h.expression ?? '')));
     case 'timestamp': {
-      const tz = String(a.timezone || '').trim();
+      const tz = String(a.timezone || h.timezone || '').trim();
       try { return tz ? new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full', timeStyle: 'long', timeZone: tz }).format(new Date()) : new Date().toISOString(); }
       catch { return new Date().toISOString(); }
     }
@@ -308,6 +339,35 @@ export function invokeRegisteredTool(name, args = {}, { confirmToken = '' } = {}
 }
 
 /** tool_registry 工具的统一入口；返回给模型的纯文本结果。 */
+/**
+ * 模型经常把 register 的字段平铺在顶层（name/description/parameters/handler），
+ * 而不是塞进 definition。以前这种调用直接报「definition 必须是对象」，注册永远失败；
+ * 这里把两种形状归一，并容忍 handler 写成字符串（如 "constant"，值放 value/template）。
+ */
+export function normalizeDefinitionInput(args = {}) {
+  const src = args.definition && typeof args.definition === 'object' ? args.definition : args;
+  const def = {};
+  for (const key of ['name', 'description', 'parameters', 'handler', 'risk', 'tags', 'examples', 'returns', 'output']) {
+    if (src[key] !== undefined) def[key] = src[key];
+  }
+  // handler 允许写成字符串或 { kind: 'x', ... }；字符串时把 value/template/code 抬进对象
+  if (typeof def.handler === 'string') {
+    const kind = def.handler.trim();
+    const h = { kind };
+    if (src.value !== undefined) h.value = src.value;
+    if (src.template !== undefined) h.template = src.template;
+    if (src.expression !== undefined) h.expression = src.expression;
+    if (src.code !== undefined) h.code = src.code;
+    if (src.steps !== undefined) h.steps = src.steps;
+    def.handler = h;
+  } else if (def.handler && typeof def.handler === 'object' && !def.handler.kind && typeof src.kind === 'string') {
+    def.handler = { ...def.handler, kind: src.kind };
+  }
+  if (!def.name && typeof src.tool === 'string') def.name = src.tool;
+  if (!def.description && typeof src.summary === 'string') def.description = src.summary;
+  return def;
+}
+
 export function handleRegistryAction(args = {}, ctx = {}) {
   const action = String(args.action || '').trim().toLowerCase();
   const summary = (r) => (r && (r.needsConfirmation || r.alreadyApproved) ? r.message : JSON.stringify(r, null, 2));
@@ -322,8 +382,8 @@ export function handleRegistryAction(args = {}, ctx = {}) {
       }
       case 'read': return JSON.stringify(readRegisteredTool(args.name) || { error: `找不到 ${args.name}` }, null, 2);
       case 'pending': return JSON.stringify(pendingApprovals(), null, 2);
-      case 'register': return summary(registerTool(args.definition, { confirmToken: args.confirm_token, origin: 'agent' }));
-      case 'update': return summary(updateTool(args.name, args.patch || args.definition, { confirmToken: args.confirm_token }));
+      case 'register': return summary(registerTool(normalizeDefinitionInput(args), { confirmToken: args.confirm_token, origin: 'agent' }));
+      case 'update': return summary(updateTool(args.name, (args.patch && typeof args.patch === 'object') ? args.patch : normalizeDefinitionInput(args), { confirmToken: args.confirm_token }));
       case 'delete': return summary(deleteTool(args.name, { confirmToken: args.confirm_token }));
       case 'enable': return summary(setToolEnabled(args.name, true, { confirmToken: args.confirm_token }));
       case 'disable': return summary(setToolEnabled(args.name, false, { confirmToken: args.confirm_token }));

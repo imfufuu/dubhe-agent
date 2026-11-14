@@ -770,8 +770,11 @@ console.log('\n⑰ 工具折叠 / 出参回填 / 识图路径回归');
   ok('analyze_image 不再作为命令 chip，图片路径进入 Explored Files', !!explored
     && /uploads\/screenshot\.png/.test(explored.textContent)
     && !ran.textContent.includes('analyze_image'));
-  ok('2026.10.9.1：同名多次命令逐条展开（每条一行，不合并成 ×N），所有出参都能回读', !!ran && allCommandChips.length === 5
-    && !ran.textContent.includes('×') && ran.textContent.includes(unicodeOutput) && ran.textContent.includes('second output'));
+  // 第 27 条（2026-11-14）：同名连续命令合并成一行，展开后逐条窗口仍可回读
+  const mergedListChip = $$('.tool-call-chip', ran || document).find((n) => n.dataset.callIds === 'list-1,list-2');
+  ok('同名连续命令合并成一行（第 27 条），展开后两条出参都能回读', !!ran && allCommandChips.length === 4
+    && !!mergedListChip && !ran.textContent.includes('×')
+    && ran.textContent.includes(unicodeOutput) && ran.textContent.includes('second output'));
   const emptyChip = $$('.tool-call-chip', ran || document).find((n) => n.dataset.callIds === 'empty-1');
   ok('空字符串出参也算完成，判为失败并提示 No output', !!emptyChip && emptyChip.classList.contains('done')
     && emptyChip.classList.contains('fail') && emptyChip.querySelector('.chip-no-output')?.textContent === 'No output');

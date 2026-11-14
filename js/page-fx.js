@@ -3,9 +3,9 @@
  * 两条动效，同一块遮罩（配色与定位都在 css/page-fx.css）：
  *  · 语言切换：整页 opacity 渐隐到主题底色（浅色渐白、深色渐黑）→ 全盖住时替换文案 → 渐显。
  *    必须拿到「盖满」那一刻的回调，所以这里用真实节点 + WAAPI。
- *  · 页面切换：点击站内链接 → <html> 加 fx-leaving，CSS 的 ::before 扫场盖满 → 跳转；
- *    新文档首帧由 js/theme-boot.js 读到离开时写下的标记 → fx-entering，扫场反向揭开，
- *    两段拼起来是一次连续的转场。浏览器返回（bfcache 复原）走反方向。
+ *  · 页面切换：点击站内链接 → <html> 加 fx-leaving，CSS 的 ::before 整屏淡到背景色 → 跳转；
+ *    新文档首帧由 js/theme-boot.js 读到离开时写下的标记 → fx-entering，从背景色淡回内容，
+ *    两段拼起来是一次连续的呼吸（不做方向，前进后退同一种动作）。
  *
  * 为什么不用 @view-transition{navigation:auto} 自动接管跨页：meta 下发 CSP 的文档会被
  * Chromium 拒绝跨文档 opt-in（过渡直接 abort 并抛控制台错误），详见 css/page-fx.css 头部说明。
@@ -13,8 +13,8 @@
  */
 
 export const FX = {
-  wipe: 300,          // 与 page-fx.css 的 --fx-wipe-out 对齐：扫场盖满用时，JS 只负责在这之后跳转
-  enter: 520,         // 与 --fx-wipe-in 对齐：入场扫场退去后清标记
+  wipe: 180,          // 与 page-fx.css 的 --fx-fade-out 对齐：淡到背景色用时，JS 只负责在这之后跳转
+  enter: 260,         // 与 --fx-fade-in 对齐：入场淡入结束后清标记
   langIn: 1000,       // 语言切换：慢一点，读起来像翻页而不是闪屏（沿用 V1.8 的手势节奏）
   langOut: 1300,
   ease: 'cubic-bezier(.45,0,.25,1)',
@@ -93,21 +93,21 @@ function internalPage(anchor, doc) {
   return url;
 }
 
-/** 给页面装上跨页扫场；返回是否接管了点击（减弱动效 / 顶层文档判断不满足时返回 false） */
+/** 给页面装上跨页渐隐；返回是否接管了点击（减弱动效 / 顶层文档判断不满足时返回 false） */
 export function installPageFx(doc = globalThis.document, view = doc?.defaultView) {
   if (!doc || !view || view.top !== view.self) return false;   // iframe（首页示例卡）跟着父页一起换，不自己扫场
   const root = doc.documentElement;
   if (root.dataset.fxLinks === '1') return true;
   root.dataset.fxLinks = '1';
 
-  // 入场：首帧由 js/theme-boot.js 打上 fx-entering（可能是反向），动画结束后摘掉，别让伪元素长期参与合成
+  // 入场：首帧由 js/theme-boot.js 打上 fx-entering，动画结束后摘掉，别让伪元素长期参与合成
   const settle = () => {
     root.classList.remove('fx-entering');
     root.classList.remove('fx-back');
     delete root.dataset.fxFrom;
   };
   if (root.classList.contains('fx-entering')) view.setTimeout(settle, FX.enter + 140);
-  // 浏览器返回：bfcache 复原时不经过任何 JS 拦截，这里补一次反向扫场
+  // 浏览器返回：bfcache 复原时不经过任何 JS 拦截，这里补一次淡入
   view.addEventListener('pageshow', (event) => {
     root.classList.remove('fx-leaving');
     leaving = false;

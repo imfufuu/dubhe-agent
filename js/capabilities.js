@@ -156,7 +156,8 @@ export const TOOL_MOUNT_GROUP_BY_TOOL = Object.freeze(Object.fromEntries(
 export function auditCapabilityRegistry({ toolDefs = [], getContract = () => null } = {}) {
   const problems = [];
   const defNames = new Set(toolDefs.map((t) => t && t.name).filter(Boolean));
-  for (const n of defNames) if (!CAPABILITY_REGISTRY[n]) problems.push({ tool: n, kind: 'unregistered', detail: 'TOOL_DEFS 里有、能力登记处没有' });
+  // custom_* 是用户自注册的运行期工具，不在静态能力表里，属预期
+  for (const n of defNames) if (!CAPABILITY_REGISTRY[n] && !/^custom_[a-z0-9_]{1,60}$/.test(n)) problems.push({ tool: n, kind: 'unregistered', detail: 'TOOL_DEFS 里有、能力登记处没有' });
   for (const n of REGISTERED_TOOL_NAMES) {
     const c = CAPABILITY_REGISTRY[n];
     if (defNames.size && !defNames.has(n)) problems.push({ tool: n, kind: 'orphan', detail: '登记了但 TOOL_DEFS 里没有' });

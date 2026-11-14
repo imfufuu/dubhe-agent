@@ -323,7 +323,18 @@ export function installFilesPanel({ store, agent, toast, fmtSize, highlightCode,
   let viewMode = 'preview'; // 双视图默认「预览」；用户切过之后本页会话内沿用
   let closeSwitcher = null; // 文件名下拉（沙箱文件目录）
   const FV_TEXT_MAX = 1 * 1024 * 1024; // 沙箱预览：文本类文件上限 1MB（超出请下载后在本地编辑器查看）
-  function openFileViewer(path) {
+  /** 第 8 条：自动打开产物时沙箱文件可能还没回灌到 fs —— 先刷新再短退避重试，别直接报「文件不存在」。 */
+  const fileReadable = (path) => { try { agent.fs.read(path); return true; } catch { return false; } };
+  function openFileViewer(path, { attempt = 0 } = {}) {
+    if (path && !fileReadable(path)) {
+      try { agent.loadFiles?.(store.state.files); } catch { /* 面板未就绪 */ }
+      const delay = [0, 60, 140, 260, 420, 600][attempt];
+      if (!fileReadable(path) && delay !== undefined) {
+        setTimeout(() => openFileViewer(path, { attempt: attempt + 1 }), delay);
+        return;
+      }
+      if (!fileReadable(path)) return toast(localeText('文件已不存在', 'The file no longer exists'), 'err');
+    }
     const viewer = $('#file-viewer');
     let raw = '';
     try { raw = agent.fs.read(path); } catch { return toast(localeText('文件已不存在', 'The file no longer exists'), 'err'); }

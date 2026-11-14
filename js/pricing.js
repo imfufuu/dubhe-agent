@@ -63,11 +63,14 @@ export const MODEL_PRICING = {
   'deepseek-v4-pro':          { input: 0.66,  output: 1.98,  cachedInput: 0.022 },
   'deepseek-v4-pro-260425':   { input: 0.66,  output: 1.98,  cachedInput: 0.022 },
   'deepseek-v4-flash':        { input: 0.15, output: 0.6,  cachedInput: 0.003 }, // legacy alias billed at V4.1 Flash off-peak rate
+  // TeamoRouter 福利版（第 14 条）：仍会微量扣费，按 2026-11-14 网关报表的实付价列示，标「低价」而不是免费。
+  'deepseek-flash-free':      { input: 0.00015, output: 0.0006, cachedInput: 0.000003 },
+  'deepseek-v4-flash-free':   { input: 0.00044, output: 0.00132, cachedInput: 0.000014 },
 
   // Zhipu GLM · BigModel standard CNY list prices normalized at the display FX rate.
   'glm-5.3':                  { input: cnyToUsd(8), output: cnyToUsd(28), cachedInput: cnyToUsd(2) },
   'glm-5.3-flash':            { input: cnyToUsd(0.8), output: cnyToUsd(2.8), cachedInput: cnyToUsd(0.23) },
-  'glm-5.3-flash-free':       { input: cnyToUsd(0.8), output: cnyToUsd(2.8), cachedInput: cnyToUsd(0.23), freeTier: true },
+  'glm-5.3-flash-free':       { input: 0.000114, output: 0.0004, cachedInput: 0.00003, freeTier: true }, // 福利版按网关报表实付价
   'glm-5.2':                  { input: cnyToUsd(8), output: cnyToUsd(28), cachedInput: cnyToUsd(2) },
 
   // Doubao / 火山引擎 · standard online (not low-priority) CNY list prices.

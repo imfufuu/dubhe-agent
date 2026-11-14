@@ -97,3 +97,29 @@ export function cfModelCard(id) {
     pricing: null,
   };
 }
+
+// 第 23 条：参数很小 / Flash 档的 Workers AI 模型如实标注能力偏弱。
+// 依据参数量与激活参数（不是基准跑分）：≤12B 或小激活 MoE、以及 micro/mini/flash 档。
+export const CF_WEAK_IDS = Object.freeze([
+  '@cf/meta/llama-3.2-1b-instruct',
+  '@cf/meta/llama-3.2-3b-instruct',
+  '@cf/meta/llama-3.1-8b-instruct-fp8',
+  '@cf/meta/llama-3.2-11b-vision-instruct',
+  '@cf/ibm-granite/granite-4.0-h-micro',
+  '@cf/daily-co/phonellm-mini-alpha-2',
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/qwen/qwen3-30b-a3b-fp8',
+  '@cf/nvidia/nemotron-3-120b-a12b',
+  '@cf/zai-org/glm-4.7-flash',
+  '@cf/mistralai/mistral-small-3.1-24b-instruct',
+  '@cf/aisingapore/gemma-sea-lion-v4-27b-it',
+  '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b',
+  '@cf/qwen/qwen2.5-coder-32b-instruct',
+  '@cf/qwen/qwq-32b',
+]);
+export const CF_WEAK_NOTICE_ZH = '此 AI 能力较弱，可能输出有误、过时、偏见的信息';
+export const CF_WEAK_NOTICE_EN = 'This AI is weak and may produce wrong, outdated or biased information';
+export function cfWeakModel(id) {
+  const key = cfCanonicalModelId(id) || String(id || '');
+  return CF_WEAK_IDS.includes(key);
+}

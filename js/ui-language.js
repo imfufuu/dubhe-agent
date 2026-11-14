@@ -66,6 +66,8 @@ export function installLanguage(root = document) {
     observer.disconnect(); translate(root); watch();
     const select = doc.getElementById('set-language'); if (select) select.value = languagePreference();
     syncCurrencySelect();
+    // 语言变了，导航链接的宽度也变了：广播一次，让顶栏重新判断「行内链接 / 菜单」
+    try { doc.dispatchEvent(new CustomEvent('dubhe:language', { detail: { language: lang } })); } catch { /* 老浏览器 */ }
     doc.querySelectorAll('[data-language-toggle]').forEach((b) => {
       const visible = QUICK_TOGGLE_LANGUAGES.has(lang);
       b.hidden = !visible;

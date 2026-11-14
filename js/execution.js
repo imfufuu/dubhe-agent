@@ -969,9 +969,31 @@ export function isReadOnlyGitCommand(command) {
   return true;
 }
 
+/** 自注册工具（custom_*）是运行期才出现的，静态契约表必然没有它们。 */
+const CUSTOM_TOOL_NAME_RE = /^custom_[a-z0-9_]{1,60}$/;
+export function isCustomToolName(name) { return CUSTOM_TOOL_NAME_RE.test(String(name || '')); }
+/**
+ * 自注册工具的合成契约：声明式 handler（constant / text_template / text_transform /
+ * calculator / timestamp / echo）与 code（受限运行器，无文件/网络权限）都不改动沙箱，
+ * 因此 sideEffect=none、可重试；没有这条兜底时执行内核会用 missing-contract 直接拒绝，
+ * 模型注册完永远调不动——这正是「自注册工具可用性差」的根因。
+ */
+export const CUSTOM_TOOL_CONTRACT = Object.freeze({
+  sideEffect: 'none',
+  external: false,
+  idempotent: true,
+  retryPolicy: 'safe',
+  riskLevel: 'L1',
+  timeoutMs: 10000,
+  verifyAfterRun: false,
+  rollback: 'none',
+  note: '用户已批准的自注册工具：声明式 handler，或运行在受限运行器里的代码；不读写沙箱文件、不发网络请求',
+});
+
 export function getToolContract(name, args = null) {
   const key = String(name);
-  const base = TOOL_CONTRACTS[key] || null;
+  let base = TOOL_CONTRACTS[key] || null;
+  if (!base && isCustomToolName(key)) return { ...CUSTOM_TOOL_CONTRACT };
   if (!base || !args || typeof args !== 'object') return base;
   if (key === 'run_git' && isReadOnlyGitCommand(args.command)) return { ...base, sideEffect: 'none', external: false, idempotent: true, retryPolicy: 'never', riskLevel: 'L1', verifyAfterRun: false, note: '保守识别的只读 Git 查询；每次读取最新状态' };
   const mode = String(args.mode || 'image').toLowerCase();
@@ -993,7 +1015,8 @@ export function getToolContract(name, args = null) {
 export function verifyToolContractCoverage(toolNames = []) {
   const names = [...new Set((Array.isArray(toolNames) ? toolNames : []).map((n) => String(n)).filter(Boolean))].sort();
   const contractNames = Object.keys(TOOL_CONTRACTS).sort();
-  const missing = names.filter((n) => !TOOL_CONTRACTS[n]);
+  // 自注册工具是运行期动态的，走合成契约，不算覆盖率缺口
+  const missing = names.filter((n) => !TOOL_CONTRACTS[n] && !isCustomToolName(n));
   const extra = contractNames.filter((n) => !names.includes(n));
   return {
     contractVersion: TOOL_CONTRACT_VERSION,

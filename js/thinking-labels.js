@@ -7,3 +7,19 @@ export function formatThoughtDuration(ms) {
   const m = `${minutes} minute${minutes === 1 ? '' : 's'}`;
   return seconds ? `Thought for ${m} ${seconds} second${seconds === 1 ? '' : 's'}` : `Thought for ${m}`;
 }
+
+/**
+ * 思考 chip 的标题与右侧状态串（唯一来源，ui.js 只做赋值）。
+ * 进行中：Thinking… · 档位 · 已用时；结束后：Thought for {时长} · 档位——时长只出现一次。
+ */
+export function thinkingChipLabel({ running = false, ms = 0, levelLabel = '', spanText = '' } = {}) {
+  const parts = [];
+  if (levelLabel) parts.push(levelLabel);
+  if (running) {
+    const span = spanText || (ms ? formatThoughtDuration(ms).replace(/^Thought for\s*/, '') : '');
+    if (span) parts.push(span);
+    return { title: THINKING_LABEL, state: parts.join(' · ') };
+  }
+  if (ms) return { title: formatThoughtDuration(ms), state: parts.join(' · ') };
+  return { title: THINKING_LABEL, state: parts.join(' · ') };
+}

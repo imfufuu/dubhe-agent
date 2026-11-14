@@ -301,7 +301,9 @@ export function createStore(onChange) {
     // webEnabled：联网开关。控制模型原生联网格式与已探测到的 Worker 搜索/抓取工具；
     // fetch_url/search_web/crawl_site 仍须存在相应 relay capability 才会进入工具表。
     // 调节器：温度策略 + Agent/对话环境（由 agent-runtime.js 统一解释）。
-    tuner: { temperatureMode: 'auto', customTemperature: 0.7, environment: 'agent', agentReasoningLevel: 'inherit', chatThinking: false },
+    // personalPrompt 必须在这里：之前漏了它，Object.assign 的默认值里也没有，
+    // 于是「个性化补充」写进 tuner 后一存一取就被丢掉（Agent 侧永远收不到）。
+    tuner: { temperatureMode: 'auto', customTemperature: 0.7, environment: 'agent', agentReasoningLevel: 'inherit', chatThinking: false, personalPrompt: '' },
     settings: { showJevDecision: false, autoReview: true, sandboxEnabled: true, localCppEnabled: true, cppMode: 'remote', fastMode: false, theme: 'light', thinking: true, reasoningLevel: 'medium', webEnabled: true, jevEnabled: true, visionModel: 'deepseek-v4-flash-vision-exp', videoModel: 'gemini-3.5-flash-lite', audioModel: 'gemini-3.5-flash-lite', imageRemoteReview: true, cleanupUnreferencedFiles: false, userSalutation: '' },
     sessions: [newSession()],
     activeSessionId: null,
@@ -589,7 +591,8 @@ export function createStore(onChange) {
         : storedSettings.remoteCppEnabled !== false;
       // 旧快照没有 tuner 时补默认值，并且不接受坏形状（agent-runtime 还会再归一化一次）。
       const storedTuner = state.tuner && typeof state.tuner === 'object' && !Array.isArray(state.tuner) ? state.tuner : {};
-      state.tuner = Object.assign({ temperatureMode: 'auto', customTemperature: 0.7, environment: 'agent', agentReasoningLevel: 'inherit', chatThinking: false }, storedTuner);
+      state.tuner = Object.assign({ temperatureMode: 'auto', customTemperature: 0.7, environment: 'agent', agentReasoningLevel: 'inherit', chatThinking: false, personalPrompt: '' }, storedTuner);
+      if (typeof state.tuner.personalPrompt !== 'string') state.tuner.personalPrompt = '';
       state.settings = Object.assign({ showJevDecision: false, autoReview: true, sandboxEnabled: true, localCppEnabled: true, cppMode: 'remote', fastMode: false, theme: 'light', thinking: true, reasoningLevel: 'medium', webEnabled: true, jevEnabled: true, visionModel: 'deepseek-v4-flash-vision-exp', videoModel: 'gemini-3.5-flash-lite', audioModel: 'gemini-3.5-flash-lite', imageRemoteReview: true, cleanupUnreferencedFiles: false, userSalutation: '' }, storedSettings, { localCppEnabled });
       delete state.settings.remoteCppEnabled;
       const sandboxOverride = state.settings.capabilityConstraints?.sandbox;
@@ -726,13 +729,17 @@ export function createStore(onChange) {
       if (idx < 0) return false;
       // 删除任何会话都会触发 hydrate()；先把当前会话的网关 / 模型写回它自己的记录，
       // 否则「刚切换网关 → 删掉另一条会话 → 切回来」会把当前选择回滚到旧值（2026-11-08 修复）。
+      // 删除会话不改变用户当前选择的网关与模型：state 层自己保住，别指望每个调用点都手动回填
       commit();
+      const kept = { model: state.model, imageModel: state.imageModel, gatewayId: state.gatewayId, gatewayBaseUrl: state.gatewayBaseUrl };
       state.sessions.splice(idx, 1);
       if (!state.sessions.length) state.sessions = [newSession()];
       if (!state.sessions.some((s) => s.id === state.activeSessionId)) {
         state.activeSessionId = state.sessions[Math.min(idx, state.sessions.length - 1)].id;
       }
       hydrate();
+      // 只有「删掉的就是当前会话」时才跟着换成新会话的模型；删别的会话一律不动当前选择
+      if (state.activeSessionId !== id) Object.assign(state, kept);
       notify();
       return true;
     },

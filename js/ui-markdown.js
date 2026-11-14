@@ -75,6 +75,16 @@ export const editPreviewMeta = (preview) => [
 export const editPreviewFoot = (preview) => preview.writes > 1
   ? `本轮对该路径写入 ${preview.samePathWrites} 次${preview.paths.length > 1 ? `，共涉及 ${preview.paths.length} 个文件` : ''}`
   : '';
+/** 行内 Markdown（选择框问题 / 选项 / 摘要共用）：先转义再还原少量安全的行内语法。 */
+export function renderMarkdownInline(src) {
+  let t = esc(String(src ?? ''));
+  t = t.replace(/\u0060([^\u0060\n]+)\u0060/g, '<code>$1</code>'); // \u0060 = 反引号，避免注释/审计脚本误判模板字符串
+  t = t.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  t = t.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+  t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return t;
+}
 const parseChoiceOpts = choiceOptions;
 const peelChoices = extractChoices;
 const choiceHtml = (blocks) => {
@@ -82,19 +92,19 @@ const choiceHtml = (blocks) => {
   const safe = list.length ? list : [{ title: '请选择', body: '' }];
   const count = safe.length;
   const groups = safe.map((block, i) => {
-    const q = esc(block.title || `问题 ${i + 1}`);
+    const q = renderMarkdownInline(block.title || messageLocaleText(`问题 ${i + 1}`, `Question ${i + 1}`));
     const opts = parseChoiceOpts(block.body);
     const buttons = opts.map((o) => {
       const image = /^!\[([^\]]*)\]\(([^\s)]+)\)(?:\s+(.+))?$/.exec(o);
       const src = image && safeImgSrc(image[2]);
       const sb = image && sandboxPath(image[2]);
       const label = image ? (image[3] || image[1] || image[2]) : o;
-      return `<button type="button" class="choice-opt${src || sb ? ' choice-image' : ''}" data-choice-send="${esc(label)}" aria-pressed="false">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : (sb ? `<img data-sandbox="${esc(sb)}" alt="" loading="lazy">` : '')}<span class="${block.multi ? 'choice-checkbox' : 'choice-radio'}" aria-hidden="true"></span><span>${esc(label)}</span></button>`;
+      return `<button type="button" class="choice-opt${src || sb ? ' choice-image' : ''}" data-choice-send="${esc(label)}" aria-pressed="false">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : (sb ? `<img data-sandbox="${esc(sb)}" alt="" loading="lazy">` : '')}<span class="${block.multi ? 'choice-checkbox' : 'choice-radio'}" aria-hidden="true"></span><span>${renderMarkdownInline(label)}</span></button>`;
     }).join('');
     return `<div class="choice-qblock${i === 0 ? ' active' : ''}${block.multi ? ' choice-multi' : ''}" data-choice-idx="${i}" data-choice-multi="${block.multi ? 1 : 0}"><div class="choice-qrow"><span class="choice-step">${i + 1}/${count}</span><div class="choice-q">${q}</div></div><div class="choice-opts">${buttons}</div><label class="choice-other-label">${messageLocaleText('其他输入（可选）', 'Other input (optional)')}<input class="choice-other" type="text" maxlength="2000"></label></div>`;
   }).join('');
   const label = esc(count > 1 ? `选择框（${count} 个问题）` : (safe[0].title || '请选择'));
-  return `<div class="choice-box${count > 1 ? ' multi' : ''}" role="group" aria-label="${label}" data-choice-count="${count}" data-choice-step="0" data-choice-answers="[]"><div class="choice-head"><div class="choice-title">${count > 1 ? `请选择 · ${count} 题` : '请选择'}</div></div><div class="choice-summary" data-choice-summary></div>${groups}<div class="choice-nav"><button type="button" class="choice-back" data-choice-back disabled>← 回退</button><span class="choice-progress" data-choice-progress>1 / ${count}</span><button type="button" class="choice-next" data-choice-next${count === 1 ? " hidden" : ""}>${messageLocaleText("下一题", "Next")}</button><button type="button" class="choice-submit" data-choice-submit>${messageLocaleText("提交", "Submit")}</button></div></div>`;
+  return `<div class="choice-box${count > 1 ? ' multi' : ''}" role="group" aria-label="${label}" data-choice-count="${count}" data-choice-step="0" data-choice-answers="[]"><div class="choice-head"><div class="choice-title">${count > 1 ? messageLocaleText(`请选择 · ${count} 题`, `Choose · ${count} questions`) : messageLocaleText('请选择', 'Choose')}</div></div><div class="choice-summary" data-choice-summary></div>${groups}<div class="choice-nav"><button type="button" class="choice-back" data-choice-back disabled>← ${messageLocaleText('回退', 'Back')}</button><span class="choice-dots" data-choice-dots aria-hidden="true">${Array.from({ length: count }, (_, k) => `<i${k === 0 ? ' class="on"' : ''}></i>`).join('')}</span><span class="choice-progress" data-choice-progress>1 / ${count}</span><button type="button" class="choice-next" data-choice-next${count === 1 ? " hidden" : ""}>${messageLocaleText("下一题", "Next")}</button><button type="button" class="choice-submit" data-choice-submit>${messageLocaleText("提交", "Submit")}</button></div></div>`;
 };
 
 // :::chart 围栏正则：直接别名按长度降序，避免「柱状」抢先吃掉「柱状图」
@@ -349,6 +359,17 @@ export function getMd({ breaks = false } = {}) {
       md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
       md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
         const tok = tokens[idx];
+        // 第 7 条：sandbox://路径 链接以前被 safeHref 判空 → 变成点不动的死链；
+        // 现在转成文件小卡片同款入口（data-sb-open），内部路径也能打开，但不会出现在文件面板里。
+        const sbTarget = sandboxPath(tok.attrGet('href'));
+        if (sbTarget) {
+          tok.attrSet('href', '#');
+          tok.attrSet('target', '');
+          tok.attrSet('rel', '');
+          tok.attrSet('data-sb-open', sbTarget);
+          tok.attrJoin('class', 'sb-link');
+          return self.renderToken(tokens, idx, options);
+        }
         const href = safeHref(tok.attrGet('href'));
         tok.attrSet('href', href);
         if (href.startsWith('#')) {
@@ -514,6 +535,46 @@ function chartCodeFenceSpec(info, preceding = '') {
   return { kind: kind || inferredKind || 'bar', title: title || inferredTitle || '' };
 }
 
+/**
+ * 第 11 条：模型偶尔把围栏粘在正文后面（例如「好的：」紧接三个反引号 + 语言名，
+ * 或代码末行紧贴关闭围栏）。CommonMark 要求围栏独占一行，于是整段退化成普通段落，
+ * 行内的 ** 也随之失衡。这里按围栏状态机把「正文 + 围栏」拆成两行再正常解析。
+ */
+export function normalizeFenceLines(source) {
+  const lines = String(source || '').split('\n');
+  const out = [];
+  let inFence = null; // { marker, size }
+  for (const original of lines) {
+    const line = original;
+    if (!inFence) {
+      // 正文后面紧跟开围栏：前缀非空且不是纯空白
+      const m = /^(.*?[^\s`~])\s*(`{3,}|~{3,})([^`~]*)$/.exec(line);
+      if (m && !/^\s{0,3}(?:>\s*)*$/.test(m[1])) {
+        out.push(m[1].replace(/\s+$/, ''));
+        const fence = m[2];
+        out.push(fence + (m[3] || '').trim());
+        inFence = { marker: fence[0], size: fence.length };
+        continue;
+      }
+      const open = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)$/.exec(line);
+      if (open) inFence = { marker: open[1][0], size: open[1].length };
+      out.push(line);
+      continue;
+    }
+    // 代码行尾粘着闭围栏（关闭围栏与最后一行代码同行，且其后没有别的内容）
+    const tail = new RegExp('^(.*?\\S)\\s*(' + (inFence.marker === '`' ? '`' : '~') + '{' + inFence.size + ',})\\s*$').exec(line);
+    if (tail) {
+      out.push(tail[1]);
+      out.push(tail[2]);
+      inFence = null;
+      continue;
+    }
+    if (new RegExp('^ {0,3}(' + (inFence.marker === '`' ? '`' : '~') + '{' + inFence.size + ',})\\s*$').test(line)) inFence = null;
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
 function extractCodeFences(source, codeBlocks) {
   const lines = [];
   for (let start = 0; start < source.length;) {
@@ -669,7 +730,9 @@ function closeUnfinishedWidgetFence(source) {
 export function renderMarkdown(src, options = {}) {
   const streaming = options === true || options?.streaming === true;
   const codeBlocks = [];
-  let t = extractCodeFences(String(src || ''), codeBlocks);
+  // 第 11 条：先把粘在正文/代码行尾的围栏拆成独立行，否则整段退化成段落、加粗解析失衡
+  let t = normalizeFenceLines(String(src || ''));
+  t = extractCodeFences(t, codeBlocks);
   // 先以转义感知方式剥离成对的行内代码（.18）：其中的 $…$ 不能被当数学定界符——
   // 正则/命令含 $ 锚点时曾被 KaTeX 当数学渲染（数学模式吃空格 + 未知命令标红，产生整段乱码）。
   const inlineCodes = [];

@@ -66,9 +66,31 @@ export function createMessageScrollManager({ msgList, jumpBtn, isAnimating = () 
     if (isEmpty()) { jumpBtn?.classList.remove('show'); return; }
     jumpBtn?.classList.toggle('show', dist > 240);
   }, { passive: true });
+  // 第 21 条：点「最新输出」要真的滑动到底部。
+  // scrollTo({behavior:'smooth'}) 在流式输出时会被浏览器打断（且部分环境禁用）
+  // 这里用 rAF + ease-out 自己走一遍，尊重 prefers-reduced-motion。
+  function animatedToBottom() {
+    if (!msgList) return;
+    const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const start = msgList.scrollTop;
+    const target = Math.max(0, msgList.scrollHeight - msgList.clientHeight);
+    if (reduce || Math.abs(target - start) < 4) { msgList.scrollTop = target; lastMessageScrollTop = msgList.scrollTop; return; }
+    const began = (globalThis.performance?.now?.() ?? Date.now());
+    const duration = Math.min(520, 180 + Math.abs(target - start) / 12);
+    const step = (now) => {
+      const p = Math.min(1, ((now ?? Date.now()) - began) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      msgList.scrollTop = start + (target - start) * eased;
+      lastMessageScrollTop = msgList.scrollTop;
+      if (p < 1) globalThis.requestAnimationFrame?.(step);
+      else { followLatest = true; lastMessageScrollTop = msgList.scrollTop; }
+    };
+    globalThis.requestAnimationFrame?.(step) ?? (msgList.scrollTop = target);
+  }
   jumpBtn?.addEventListener('click', () => {
     jumpBtn.classList.remove('show');
-    scrollToBottom(true, 'smooth');
+    followLatest = true;
+    animatedToBottom();
   });
 
   return { captureMessageScroll, restoreMessageScroll, jumpToBottom, scrollToBottom };
