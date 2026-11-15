@@ -163,6 +163,9 @@ jobs:
       - name: tests/md-fx.test.mjs · regression
         if: ${{ !cancelled() }}
         run: node tools/run-tests.mjs tests/md-fx.test.mjs
+      - name: tests/media-redaction.test.mjs · regression
+        if: ${{ !cancelled() }}
+        run: node tools/run-tests.mjs tests/media-redaction.test.mjs
       - name: tests/midjourney-currency-tokens.test.mjs · regression
         if: ${{ !cancelled() }}
         run: node tools/run-tests.mjs tests/midjourney-currency-tokens.test.mjs
@@ -286,6 +289,9 @@ jobs:
       - name: tests/video-and-attachments.test.mjs · regression
         if: ${{ !cancelled() }}
         run: node tools/run-tests.mjs tests/video-and-attachments.test.mjs
+      - name: tests/video-redaction.test.mjs · regression
+        if: ${{ !cancelled() }}
+        run: node tools/run-tests.mjs tests/video-redaction.test.mjs
       - name: tests/wllama-abort-compat.test.mjs · regression
         if: ${{ !cancelled() }}
         run: node tools/run-tests.mjs tests/wllama-abort-compat.test.mjs

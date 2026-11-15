@@ -3,6 +3,7 @@ export { normalizeFsPath } from './fs-path.js';
 import { retrieveSkill } from './skill-library.js';
 import { isProjectUserPath } from './project-store.js';
 import { normalizeChecklist, checklistSummary } from './checklist.js';
+import { normalizeChoiceRequest } from './choices.js';
 import { searchToolDirectory, formatToolDefinitionRead } from './tool-catalog.js';
 import { AUDIO_EXT_RE, normalizeAudioData } from './audio-format.js';
 import { retrieveKnowledge } from './knowledge.js?v=2026.10.25.1';
@@ -76,6 +77,24 @@ export const TOOL_DEFS = [
     parameters: { type: 'object', properties: {
       path: { type: 'string', description: '报告文件相对路径，例如 report.md 或 outputs/summary.html' },
     }, required: ['path'] },
+  },
+  {
+    name: 'ask_choice',
+    description: '向用户提出选择题（真正阻断式提问）。只在两种情况下使用：① 用户的目标从一开始就有严重歧义，任何猜测都会做错方向；② 任务遇到无法自行解决的问题（缺关键信息、需要用户拍板取舍）。'
+      + '调用后本轮立即终止，不再写正文、不再调用其他工具：把用户当成只需要点选答案即可继续。'
+      + '参数 questions 最多 6 题，每题 2–12 个选项，可加 multi:true 允许多选。不要用它做「确认收到」「闲聊式确认」，也不要先用它汇报进度。',
+    parameters: { type: 'object', properties: {
+      reason: { type: 'string', enum: ['ambiguous', 'blocked'], description: 'ambiguous=输入严重歧义；blocked=遇到无法自行解决的问题' },
+      questions: { type: 'array', maxItems: 6, description: '问题列表', items: {
+        type: 'object',
+        properties: {
+          question: { type: 'string', description: '一句话问题，说明为什么必须由用户决定' },
+          options: { type: 'array', minItems: 2, maxItems: 12, items: { type: 'string' }, description: '候选答案，短而互斥' },
+          multi: { type: 'boolean', description: '允许多选' },
+        },
+        required: ['question', 'options'],
+      } },
+    }, required: ['questions'] },
   },
   {
     name: 'tool_registry',
@@ -1417,6 +1436,12 @@ async function executeToolBody(outerName, outerArgs, ctx) {
         return await runDocumentTool(outerName === 'xlsx_tool' ? { ...args, format: 'xlsx' } : args, { fs, signal: ctx.signal, onUi: emit });
       }
       case 'knowledge_search': return retrieveKnowledge(args, { signal: ctx.signal });
+      case 'ask_choice': {
+        const req = normalizeChoiceRequest(args || {});
+        if (!req.ok) return `ask_choice 参数不合法：${req.error}`;
+        emit({ status: 'ok', fsChange: false, note: '已向用户提问' });
+        return JSON.stringify({ ok: true, waiting: true, questions: req.groups.map((g) => ({ question: g.title, options: g.options, multi: g.multi })) });
+      }
       case 'checklist': return checklistSummary(normalizeChecklist(args && args.items));
       case 'list_files': {
         const list = fs.list().filter(f => !projectScope || isProjectUserPath(f.path));

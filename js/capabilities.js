@@ -52,6 +52,8 @@ export const CAPABILITY_REGISTRY = Object.freeze({
   xlsx_tool: R('invariantCore', 'fs-write', { heavy: true }),
   knowledge_search: R('invariantCore', 'local', { core: 13, parallel: true, readOnly: true }),
   checklist: R('invariantCore', 'local', { core: 16 }),
+  // 选择框工具：永远可用（纯本地、无副作用），调用后本轮立即结束
+  ask_choice: R('invariantCore', 'local', { core: 17 }),
   // ── 文件系统（永远在）──
   write_file: R('invariantCore', 'fs-write', { core: 4, heavy: true }),
   read_file: R('invariantCore', 'fs-read', { core: 5, parallel: true, readOnly: true }),

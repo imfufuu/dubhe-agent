@@ -7,7 +7,8 @@ import {
   thinkingDisabledFor, __resetThinkingFallbackForTests,
 } from '../js/api.js?v=2026.10.25.1';
 import { protocolOf, providerOf, supportsFastMode, ENCRYPTED_THINKING_RE } from '../js/config.js';
-import { renderMarkdown } from '../js/ui.js';
+import { choiceBoxHtml, renderMarkdown } from '../js/ui.js';
+import { normalizeChoiceRequest } from '../js/choices.js';
 import _fs from 'node:fs';
 import { createFS, normalizeSandboxTimeoutMs } from '../js/sandbox.js';
 import { createStore } from '../js/state.js';
@@ -1099,18 +1100,34 @@ test('renderMarkdown：完整 Markdown（markdown-it）+ KaTeX 公式', async ()
   assert.match(legacyKai, /class="md-font md-font-kai"/, '旧别名 KaiTi_GB2312 保持兼容');
   const serif = renderMarkdown(':::font serif\nOnce upon a time\n:::');
   assert.match(serif, /md-font-serif/);
-  const choice = renderMarkdown('请拍板\n\n:::choice 部署方式\n- GitHub Pages\n- 自建\n:::');
+  // 2026-11：正文 :::choice 语法取消 —— 写成围栏也只会渲染成普通文字
+  const choiceSyntax = renderMarkdown('请拍板\n\n:::choice 部署方式\n- GitHub Pages\n- 自建\n:::');
+  assert.equal(choiceSyntax.includes('choice-box'), false, '正文语法不再生成选择框');
+  assert.match(choiceSyntax, /:::choice 部署方式/, '未识别的围栏按普通文字保留，不吞内容');
+  // 选择框改由 ask_choice 工具生成：同一套 DOM 由 choiceBoxHtml 渲染
+  const choiceRequest = normalizeChoiceRequest({ questions: [{ question: '部署方式', options: ['GitHub Pages', '自建'] }] });
+  assert.equal(choiceRequest.ok, true, 'ask_choice 参数可正常归一');
+  const choice = choiceBoxHtml(choiceRequest.groups);
   assert.match(choice, /class="choice-box"/);
   assert.match(choice, /class="choice-head"/);
   assert.match(choice, /data-choice-send="GitHub Pages"/);
   assert.equal(choice.includes('data-choice-skip'), false, '选择框不再提供跳过按钮');
-  const choices = renderMarkdown('请拍板\n\n:::choice 问题一\n- A\n- B\n:::\n\n:::choice 问题二\n- C\n- D\n:::');
-  assert.equal((choices.match(/class="choice-box/g) || []).length, 1, '连续多个选择框要合成一个框');
+  const twoQuestions = normalizeChoiceRequest({ questions: [
+    { question: '问题一', options: ['A', 'B'] },
+    { question: '问题二', options: ['C', 'D'], multi: true },
+  ] });
+  const choices = choiceBoxHtml(twoQuestions.groups);
+  assert.equal((choices.match(/class="choice-box/g) || []).length, 1, '一次工具调用只产生一个选择框');
   assert.match(choices, /data-choice-count="2"/);
   assert.match(choices, /问题一/);
   assert.match(choices, /问题二/);
   assert.match(choices, /data-choice-back/);
   assert.match(choices, /data-choice-summary/);
+  assert.equal(normalizeChoiceRequest({ questions: [{ question: '只有一个选项', options: ['A'] }] }).ok, false, '每题至少两个选项');
+  const toolsSource = readFileSync(new URL('../js/tools.js', import.meta.url), 'utf8');
+  assert.match(toolsSource, /name: 'ask_choice'/, 'ask_choice 工具已注册');
+  const agentSource = readFileSync(new URL('../js/agent.js', import.meta.url), 'utf8');
+  assert.match(agentSource, /if \(turnChoiceRequest\) \{[\s\S]{0,220}?emit\('onTurnEnd'\);/, 'ask_choice 之后本轮立即结束');
   const centered = renderMarkdown(':::center\n**题签**\n:::');
   assert.match(centered, /md-align md-align-center/);
   assert.match(centered, /题签/);
@@ -1150,8 +1167,8 @@ test('renderMarkdown：完整 Markdown（markdown-it）+ KaTeX 公式', async ()
   assert.match(mind, /md-diagram-mind/);
   assert.match(mind, /复习计划/);
   const mid = renderMarkdown(':::choice 不该出现\n- A\n:::\n后面还有字');
-  assert.equal(mid.includes('choice-box'), true, '总结选择框可在正文中间渲染');
-  assert.ok(mid.indexOf('choice-box') < mid.indexOf('后面还有字'), '正文在选择框后仍保留原顺序');
+  assert.equal(mid.includes('choice-box'), false, '正文语法不再是控件');
+  assert.ok(mid.indexOf('不该出现') < mid.indexOf('后面还有字'), '正文顺序保持不变');
 });
 test('照片编辑工作台：复用站点设计令牌（浅深色自适应）与内联 SVG 控件图标', async () => {
   const fs = await import('node:fs');
@@ -1244,7 +1261,10 @@ test('systemPrompt / 子智能体：注入输出规范', async () => {
   assert.match(OUTPUT_SPEC, /sandbox:\/\//);
   // 第 12 条：围栏的精确语法不再写进提示词，只列出围栏名并要求先 knowledge_search 检索
   assert.match(OUTPUT_SPEC, /knowledge_search/, '输出规范指向知识库检索');
-  for (const name of ['选择框', '折叠', '字体', '颜色', '渐变', '动效', '卡片', '对齐', '图表', '流程图', '思维导图']) {
+  // 2026-11：选择框不再是围栏族（改为 ask_choice 工具），规范里只留其余围栏名
+  assert.match(OUTPUT_SPEC, /ask_choice/, '输出规范把选择框指向 ask_choice 工具');
+  assert.match(OUTPUT_SPEC, /正文里不要写 :::choice/, '规范明确禁止正文写 :::choice');
+  for (const name of ['折叠', '字体', '颜色', '渐变', '动效', '卡片', '对齐', '图表', '流程图', '思维导图']) {
     assert.ok(OUTPUT_SPEC.includes(name), `输出规范列出围栏族：${name}`);
   }
   assert.doesNotMatch(OUTPUT_SPEC, /:::fold 标题/, '折叠语法示例已迁入知识库');
@@ -2982,11 +3002,40 @@ test('识图：max_tokens 拉高、length 截断会续写、全文落盘且不�
     const out = await executeTool('analyze_image', { path: 'uploads/shot.png' }, { fs, apiKey: 'k' });
     assert.equal(bodies[0].max_tokens, 16384, '未设 max_tokens 时网关会把 OCR 砍短');
     assert.equal(bodies[0].model, 'deepseek-v4-flash-vision-exp');
-    assert.equal(bodies[0].reasoning, false);
+    assert.equal('reasoning' in bodies[0], false, 'vision-exp 收到 reasoning:false 会 503，必须不发该字段');
     assert.equal(bodies.length, 2, 'finish_reason=length 必须续写');
     assert.match(out, /第一段OCR第二段OCR/);
     assert.match(out, /shot\.ocr\.md/);
     assert.equal(fs.read('internal/ocr/shot.ocr.md'), '第一段OCR第二段OCR');
+  } finally { globalThis.fetch = orig; }
+});
+test('识图：reasoning:false 被折成 503 时自动回落重发（真实网关行为）', async () => {
+  const { analyzeImage } = await import('../js/vision.js');
+  const orig = globalThis.fetch;
+  const bodies = [];
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    if (bodies.length === 1) {
+      return new Response(JSON.stringify({ error: { message: '服务暂时无法处理此请求，请稍后重试。', type: 'service_unavailable', code: 503 } }), { status: 503, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: '回落后正常' }, finish_reason: 'stop' }], usage: { prompt_tokens: 9, completion_tokens: 4 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const text = await analyzeImage({ apiKey: 'k', gatewayId: 'custom', gatewayBaseUrl: 'https://self-hosted.test/v1', model: 'deepseek-v4-pro', dataUrl: 'data:image/png;base64,AAA' });
+    assert.equal(text, '回落后正常');
+    assert.equal(bodies.length, 2, '503 后应重发一次');
+    assert.equal(bodies[0].reasoning, false, '文本系 DeepSeek 首轮仍关思考');
+    assert.equal('reasoning' in bodies[1], false, '回落请求不再带 reasoning');
+  } finally { globalThis.fetch = orig; }
+});
+test('识图：非 reasoning 相关错误不触发回落重发', async () => {
+  const { analyzeImage } = await import('../js/vision.js');
+  const orig = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return new Response(JSON.stringify({ error: { message: 'unauthorized' } }), { status: 401, headers: { 'content-type': 'application/json' } }); };
+  try {
+    await assert.rejects(analyzeImage({ apiKey: 'k', gatewayId: 'custom', gatewayBaseUrl: 'https://self-hosted.test/v1', model: 'deepseek-v4-pro', dataUrl: 'data:image/png;base64,AAA' }));
+    assert.equal(calls, 1, '401 不应重发');
   } finally { globalThis.fetch = orig; }
 });
 test('识图：content 为 parts 数组时拼成全文', async () => {
@@ -5444,7 +5493,9 @@ test('多题选择框合成一个框，支持逐题选择与回退保留', async
   const fsp = await import('node:fs');
   const ui = readUiSource();
   const css = fsp.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
-  assert.match(ui, /choiceHtml\(peeled\.groups\[\+i\] \|\| \[\]\)/, '多个 choice 必须合成一个框');
+  // 2026-11：选择框由 ask_choice 工具生成，一次调用 = 一个框（choiceBoxHtml 渲染 m.choiceRequest）
+  assert.match(ui, /host\.innerHTML = choiceBoxHtml\(choiceGroups\)/, '工具的选择题渲染成同一个框');
+  assert.match(ui, /const choiceGroups = Array\.isArray\(m\.choiceRequest\)/, '选择框来自工具结果');
   assert.match(ui, /data-choice-count/);
   assert.match(ui, /data-choice-back/);
   assert.match(ui, /choiceReplyText/);
@@ -9220,7 +9271,7 @@ test('analyze_video 工具：定义 / 契约 / 并行与访问表 / 执行路径
   assert.match(def.description, /不要传 model/);
   assert.match(def.description, /128MB/);
   assert.deepEqual(Object.keys(def.parameters.properties).sort(), ['path', 'prompt']);
-  assert.equal(TOOL_DEFS.length, 54, '53 内置工具 + 2026-11-08 新增 tool_registry（自注册工具管理入口）；工具目录与 XLSX 能力均登记到能力表和执行契约');
+  assert.equal(TOOL_DEFS.length, 55, '53 内置工具 + tool_registry（自注册工具管理入口）+ 2026-11 新增 ask_choice（选择框工具，调用后本轮终止）；工具目录与 XLSX 能力均登记到能力表和执行契约');
   const c = ex.getToolContract('analyze_video');
   assert.equal(c.sideEffect, 'remote');
   assert.equal(c.external, true);
@@ -9237,7 +9288,8 @@ test('analyze_video 工具：定义 / 契约 / 并行与访问表 / 执行路径
   assert.ok(!/model: VISION_TOOL_MODEL,/.test(tools), 'analyze_image/analyze_pdf 不得再写死默认识图模型');
   const vision = fsp.readFileSync(new URL('../js/vision.js', import.meta.url), 'utf8');
   assert.match(vision, /export async function analyzeVideo\(\{ apiKey, prompt, dataUrl, filename, model, signal, onUsage, durationSec = 0, gatewayId = DEFAULT_GATEWAY_ID, gatewayBaseUrl = '' \}\)/);
-  assert.match(vision, /\{ type: 'file', file: \{ filename: String\(filename \|\| 'video\.mp4'\), file_data: fileData \} \}/, '网关唯一真正把视频喂给 Gemini 的写法是 file 部件');
+  assert.match(vision, /\{ type: 'image_url', image_url: \{ url: fileData \} \}/, '视频必须走 image_url 部件：file / video_url 会被网关静默丢弃（2026-11-08 实测）');
+  assert.doesNotMatch(vision, /type: 'file', file: \{ filename/, '不要再用 file 部件送视频/音频，网关会丢掉');
   assert.ok(!/type: 'video_url'/.test(vision), 'video_url 部件会被网关静默丢弃，不得使用');
   assert.match(vision, /export async function analyzeImage\(\{ apiKey, prompt, dataUrl, dataUrls, model, signal, onUsage, beforeRequest, gatewayId = DEFAULT_GATEWAY_ID, gatewayBaseUrl = '' \}\)/);
   // 执行路径：无 key / 无视频 / 非视频 data URL / 超限
@@ -9324,7 +9376,8 @@ test('视频审核：5 帧走图片流水线，任一帧命中拦截；没有帧
   const fsp = await import('node:fs');
   const src = fsp.readFileSync(new URL('../js/moderation.js', import.meta.url), 'utf8');
   assert.match(src, /const videoAtts = \(attachments \|\| \[\]\)\.filter\(\(a\) => a && a\.source === 'video'\);/);
-  assert.match(src, /frameImgs\.push\(\{ kind: 'image', name: `\$\{v\.name \|\| 'video'\}#frame\$\{i \+ 1\}`, dataUrl: f, fromVideo: true \}\)/);
+  // 2026-11：抽帧带 frameIndex / videoName / 时长 / 帧数，打码时能映射回时间点
+  assert.match(src, /frameImgs\.push\(\{ kind: 'image', name: `\$\{v\.name \|\| 'video'\}#frame\$\{i \+ 1\}`, dataUrl: f, fromVideo: true, frameIndex: i, videoName: v\.name \|\| 'video', videoDuration:/);
   assert.match(src, /let imgFail = videoNoFrames > 0;/);
   assert.match(src, /a\.kind === 'image' \|\| a\.source === 'video'\)\)\.length;/, '带视频的回合按带图预算（90s）且 fail-closed');
   // 行为：没有帧的视频 → degraded；模型不可用环境下 moderateImages 不应直接放行
@@ -10217,7 +10270,7 @@ group('P6 修正：工具选择熵过高 → 两层下发（稳定核心前缀 +
 test('selectToolsForTurn：核心工具稳定前置；规则在首轮请求前路由并按组挂载；附件、近几轮用量与点名也生效', async () => {
   const ec = await import('../js/executionContext.js');
   const { TOOL_DEFS } = await import('../js/tools.js');
-  assert.deepEqual([...ec.CORE_TOOLS], ['execute_javascript', 'execute_python', 'execute_cpp', 'write_file', 'read_file', 'list_files', 'delete_file', 'copy_file', 'fetch_url', 'search_web', 'analyze_image', 'dispatch_subagent', 'knowledge_search', 'skill_library', 'tool_library', 'checklist']);
+  assert.deepEqual([...ec.CORE_TOOLS], ['execute_javascript', 'execute_python', 'execute_cpp', 'write_file', 'read_file', 'list_files', 'delete_file', 'copy_file', 'fetch_url', 'search_web', 'analyze_image', 'dispatch_subagent', 'knowledge_search', 'skill_library', 'tool_library', 'checklist', 'ask_choice'], 'ask_choice 是核心工具：任何一轮都要能立刻提问');
   const names = (r) => r.mounted.map((t) => t.name);
   const hello = ec.selectToolsForTurn({ allowed: TOOL_DEFS, text: '你好' });
   assert.deepEqual(names(hello), [...ec.CORE_TOOLS], '寒暄只带核心工具，且核心 schema 排在稳定前缀中');
@@ -10327,7 +10380,8 @@ test('P6 验收：三类典型消息的请求体 tools.length 中位数 ≤ 18�
     }
     const sorted = [...lengths].sort((a, b) => a - b);
     const median = sorted[1];
-    assert.ok(median <= 18, `tools.length 中位数 ${median}（样本 ${lengths.join('/')}）必须 ≤ 18`);
+    // 2026-11：核心表新增常驻的 ask_choice（约 120 token，用户提问能力必须随叫随到），阈值同步 +1
+  assert.ok(median <= 19, `tools.length 中位数 ${median}（样本 ${lengths.join('/')}）必须 ≤ 19`);
     assert.ok(Math.max(...lengths) < TOOL_DEFS.length, `没有一类消息还在全量下发（${lengths.join('/')} vs ${TOOL_DEFS.length}）`);
     assert.ok(lengths[1] > lengths[0] && lengths[2] > lengths[0], '任务消息比寒暄多挂工具');
     const pv = agent.previewToolTable({ text: samples[1].text });
@@ -10400,7 +10454,13 @@ test('#2 图片审核：NSFWJS 换 InceptionV3（layers / 299）+ 灰区远程�
   assert.match(mod, /nsfwjs\.load\(assetUrl\(NSFW_MODEL_URL\), \{ size: NSFW_INPUT_SIZE, type: 'layers' \}\)/);
   assert.match(mod, /NSFW_SHARD_URLS = \[1, 2, 3, 4, 5, 6\]\.map/);
   assert.match(mod, /if \(merged\.uncertain\) \{\s*if \(remoteLeft > 0\) \{/, '只有灰区才进远程');
-  assert.match(mod, /if \(nudity\.blocked\) \{[^\n]*decisions\.push\(nudity\); continue; \}/, 'NudeNet 明确命中直接拦，不花远程');
+  // 2026-11：部位命中若有可打码框 → 改判为「打码放行」（perImage 记账，回合末再决定）；无框命中仍直接拦
+  assert.match(mod, /if \(redactSensitive && !a\.fromVideo && \(nudity\.boxed \|\| \[\]\)\.length\)/, 'NudeNet 命中且有部位框（图片，非视频本体）时走打码分支');
+  assert.match(mod, /decisions\.push\(nudity\); continue;/, 'NudeNet 命中但无框可打时直接拦，不花远程');
+  assert.match(mod, /redactions: !textResult\.blocked && Array\.isArray\(imageResult\.redactions\)/, '打码结果随审核结果回传');
+  assert.match(agent, /const info = await applyAllRedactions\(attachments, redactions/, 'agent 在入沙箱前把打码（图片 + 视频）应用到附件');
+  assert.match(app, /<input type="checkbox" id="set-auto-redact"\/>/);
+  assert.match(app, /敏感媒体自动打码/);
   assert.match(agent, /remoteImageReview: store\.state\.settings\.imageRemoteReview !== false/);
   assert.match(app, /<input type="checkbox" id="set-image-review"\/>/);
   assert.match(app, /灰区图片远程复核/);
@@ -10937,7 +10997,7 @@ test('能力登记处：TOOL_DEFS ↔ 登记表 ↔ execution.js 契约三方一
   same(reg.NETWORK_TOOL_NAMES, ['curl', 'fetch_url', 'search_web', 'crawl_site', 'download_file', 'pull_github_project']);
   same(reg.READ_ONLY_TOOL_NAMES, ['skill_library', 'knowledge_search', 'read_file', 'list_files', 'search_files', 'get_current_time', 'regex', 'hash', 'codec', 'unicode', 'evaluate_expression', 'diff_text', 'dom_inspect', 'json_tool', 'csv_tool', 'date_calc', 'text_tool', 'convert_units', 'data_tool']);
   same(reg.HEAVY_TOOL_NAMES, ['document_tool', 'xlsx_tool', 'browser_sandbox', 'write_file', 'delete_file', 'copy_file', 'zip_files', 'unzip_file', 'convert_file', 'patch_apply', 'chart_render', 'execute_javascript', 'execute_python', 'execute_cpp', 'generate_image', 'generate_video', 'local_desktop', 'dispatch_subagent', 'fetch_url', 'run_git', 'analyze_image', 'render_mermaid', 'render_dot', 'execute_sql', 'run_shell', 'take_screenshot']);
-  assert.deepEqual([...reg.CORE_TOOL_NAMES], ['execute_javascript', 'execute_python', 'execute_cpp', 'write_file', 'read_file', 'list_files', 'delete_file', 'copy_file', 'fetch_url', 'search_web', 'analyze_image', 'dispatch_subagent', 'knowledge_search', 'skill_library', 'tool_library', 'checklist'], '稳定核心顺序末尾增加工具目录 Schema');
+  assert.deepEqual([...reg.CORE_TOOL_NAMES], ['execute_javascript', 'execute_python', 'execute_cpp', 'write_file', 'read_file', 'list_files', 'delete_file', 'copy_file', 'fetch_url', 'search_web', 'analyze_image', 'dispatch_subagent', 'knowledge_search', 'skill_library', 'tool_library', 'checklist', 'ask_choice'], '稳定核心顺序末尾是工具目录 Schema 与选择题工具');
   assert.deepEqual(Object.keys(reg.CAPABILITY_GATED_TOOL_GROUPS), ['invariantCore', 'webFetch', 'curlHttp', 'workerSearch', 'siteCrawler', 'fileDownload', 'codeSandbox', 'localBrowser', 'localMachine', 'subagentSwarm']);
   assert.deepEqual([...reg.CAPABILITY_GATED_TOOL_GROUPS.codeSandbox], ['execute_javascript', 'execute_python', 'execute_cpp']);
   assert.deepEqual([...reg.CAPABILITY_GATED_TOOL_GROUPS.webFetch], ['fetch_url']);

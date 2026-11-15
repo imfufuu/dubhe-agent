@@ -989,6 +989,113 @@ h1 {
 .faq details p {
   margin: 0; padding: 0 20px 18px;
   font-size: 13.5px; line-height: 1.75; color: var(--fg-2);
+  /* 收起时正文不能悬在半空慢慢消失：opacity 远快于高度动画（展开时才稍作延迟） */
+  opacity: 1; transition: opacity .24s var(--ease) .05s;
+}
+.faq details.is-closing p { opacity: 0; transition: opacity .1s linear; }
+
+/* ─────────────────────────────  功能枝（item 10）  ─────────────────────────────
+   中心 Agent + 六条枝：进视口时枝干画出来，之后由 SMIL spark 沿着同一条路径往返；
+   悬停 / 键盘聚焦一条枝时其余整体压暗，点它跳到对应的能力卡。 */
+.tree-section { position: relative; }
+.tree-map-wrap { margin-top: 8px; }
+.tree-map { width: 100%; height: auto; display: block; overflow: visible; }
+.tree-map .branch {
+  fill: none; stroke: color-mix(in srgb, var(--fg) 38%, transparent);
+  stroke-width: 1.6; stroke-linecap: round;
+  stroke-dasharray: 460; stroke-dashoffset: 460;
+  transition: stroke .3s var(--ease), stroke-width .3s var(--ease), opacity .3s var(--ease);
+}
+.tree-section.in-view .tree-map .branch { animation: branchDraw 1.05s cubic-bezier(.22,1,.36,1) forwards; }
+.tree-map .branch-group:nth-child(2) .branch { animation-delay: .08s; }
+.tree-map .branch-group:nth-child(3) .branch { animation-delay: .16s; }
+.tree-map .branch-group:nth-child(4) .branch { animation-delay: .24s; }
+.tree-map .branch-group:nth-child(5) .branch { animation-delay: .32s; }
+.tree-map .branch-group:nth-child(6) .branch { animation-delay: .4s; }
+@keyframes branchDraw { to { stroke-dashoffset: 0; } }
+.tree-map .spark { fill: var(--accent); opacity: 0; transition: opacity .3s var(--ease); }
+.tree-section.in-view .tree-map .spark { opacity: .85; }
+.tree-map .tnode rect {
+  fill: var(--card); stroke: var(--line); stroke-width: 1.2;
+  transition: stroke .3s var(--ease), fill .3s var(--ease);
+}
+.tree-map .tno { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; fill: var(--fg-3); }
+.tree-map .tname { font-size: 15px; font-weight: 600; fill: var(--fg); }
+.tree-map .branch-group { cursor: pointer; outline: none; }
+.tree-map .branch-group:focus-visible .tnode rect { stroke: var(--accent); stroke-width: 1.8; }
+.tree-map .hub-ring { fill: none; }
+.tree-map .hub-ring-outer { stroke: color-mix(in srgb, var(--fg) 12%, transparent); stroke-width: 1.1; }
+.tree-map .hub-ring-dash {
+  stroke: color-mix(in srgb, var(--accent) 42%, transparent); stroke-width: 1.1;
+  stroke-dasharray: 2 7; transform-origin: 480px 250px;
+  animation: hubSpin 34s linear infinite;
+}
+.tree-section.in-view .tree-map .hub-ring-outer { animation: hubSpinBack 54s linear infinite; transform-origin: 480px 250px; }
+.tree-map .hub-core { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }
+.tree-map .hub-name { font-size: 19px; font-weight: 650; text-anchor: middle; fill: var(--fg); letter-spacing: -.01em; }
+.tree-map .hub-note { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-anchor: middle; fill: var(--fg-3); }
+@keyframes hubSpin { to { transform: rotate(360deg); } }
+@keyframes hubSpinBack { to { transform: rotate(-360deg); } }
+/* 悬停一条枝：自己亮起来，其余压暗（:has 不支持时退化为无效果） */
+.tree-map:has(.branch-group:hover) .branch-group:not(:hover) { opacity: .22; }
+.tree-map:has(.branch-group:focus-within) .branch-group:not(:focus-within) { opacity: .22; }
+.tree-map .branch-group { transition: opacity .32s var(--ease); }
+.tree-map .branch-group:hover .branch,
+.tree-map .branch-group:focus-within .branch { stroke: var(--accent); stroke-width: 2.4; }
+.tree-map .branch-group:hover .tnode rect,
+.tree-map .branch-group:focus-within .tnode rect { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+.tree-map .branch-group.is-hit .branch { stroke: var(--accent); stroke-width: 2.1; }
+.tree-hint {
+  margin-top: 6px; font-size: 10.5px; letter-spacing: .14em; color: var(--fg-3);
+  display: flex; align-items: center; gap: 10px; min-height: 16px;
+}
+.tree-hint::before { content: ""; width: 18px; height: 1px; background: var(--hair); flex: none; }
+.tree-list { display: none; list-style: none; padding: 0; margin: 0; gap: 10px; }
+.tree-list .tree-item {
+  width: 100%; text-align: left; display: grid; gap: 3px; cursor: pointer;
+  padding: 11px 14px; border-radius: 13px; border: 1px solid var(--line);
+  background: var(--card); color: var(--fg); transition: border-color .2s var(--ease), background-color .2s var(--ease);
+}
+.tree-list .tree-item .mono { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; color: var(--fg-3); }
+.tree-list .tree-item b { font-size: 14.5px; }
+.tree-list .tree-item:hover, .tree-list .tree-item:focus-visible { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, var(--card)); }
+@media (max-width: 860px) {
+  .tree-map { display: none; }
+  .tree-list { display: grid; }
+  .tree-hint { margin-top: 14px; }
+}
+
+/* 功能枝点击后落地的那张卡：短暂描边高亮 */
+.cap-grid .card.is-flash {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+
+/* 品牌自语（item 12） */
+.quote-band { display: grid; gap: 18px; justify-items: center; text-align: center; padding-block: clamp(34px, 5vw, 58px); }
+.brand-quote { margin: 0; padding: 0; border: 0; background: none; display: grid; gap: 18px; justify-items: center; }
+.brand-quote p {
+  margin: 0; font-family: var(--serif, Georgia, "Songti SC", serif);
+  font-size: clamp(24px, 3.6vw, 40px); line-height: 1.32; letter-spacing: -.015em;
+  font-weight: 500; color: var(--fg); text-wrap: balance;
+}
+.brand-quote footer { display: flex; align-items: center; gap: 12px; }
+.brand-quote .q-rule { width: 34px; height: 1px; background: color-mix(in srgb, var(--accent) 60%, transparent); }
+/* 打字期间用 \n 表示换行，收尾再还原原始 <br> 结构 */
+.brand-quote p[data-type] { white-space: pre-line; }
+.brand-quote cite { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; font-style: normal; color: var(--fg-3); }
+.quote-note { margin: 0; max-width: 46ch; font-size: 13.5px; line-height: 1.85; color: var(--fg-3); }
+
+/* 打字机（item 13）：内容由 js/home.js 逐字写入，caret 用伪元素，不写内联样式 */
+[data-type].is-typing::after {
+  content: ""; display: inline-block; width: 1px; height: .92em; margin-left: .12em;
+  background: currentColor; vertical-align: -.08em; animation: caretBlink .9s steps(2, start) infinite;
+}
+@keyframes caretBlink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-type].is-typing::after, .tree-map .hub-ring-dash, .tree-section.in-view .tree-map .hub-ring-outer { animation: none; }
+  .tree-section.in-view .tree-map .branch { animation: none; stroke-dashoffset: 0; }
 }
 
 .split { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
@@ -1722,3 +1829,7 @@ footer { max-width: var(--page-wide); margin: 0 auto; border-top: 1px solid var(
 .glow { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%); }
 html[data-theme="dark"] .glow { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 13%, transparent), transparent 68%); }
 footer { padding: 26px var(--page-pad); font-size: 12.5px; color: var(--fg-3); }
+
+/* 品牌字：`DUBHE<i>AGENT</i>` 的斜体段原来紧贴前半段，渲染成 DUBHEAGENT；
+   给 <i> 一点左间距，读作两个词。 */
+.logo-text i { margin-left: .34em; }

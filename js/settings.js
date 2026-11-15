@@ -17,6 +17,7 @@ import { JEV_MODEL, JEV_VERSIONS, setActiveJevModel } from './jev.js';
 import { APP_RELEASE, APP_VERSION, STORAGE_KEY, VISION_MODELS, GROK_SENSITIVE_VISION_MODEL, VIDEO_MODELS, IMAGE_MODELS, IMAGE_FAMILIES, imageFamilyOf, DEFAULT_IMAGE_MODEL, isImageGenModel, isImageGenSelection, imageModelLabel, resolveVisionModel, resolveVideoModel } from './config.js?v=2026.10.25.1';
 import { DEFAULT_GATEWAY_ID, getGateway, validateGatewayApiKey, validateGatewayBaseUrl, gatewayModelListLabel, defaultModelForGateway } from './gateway-registry.js?v=2026.10.25.1';
 import { gatewayBase, GATEWAY_CN } from './endpoint.js';
+import { isCnUnavailableModel } from './api.js?v=2026.10.25.1';
 import { currentRelay, relayState, resetRelayProbe, RELAY_OVERRIDE_KEY } from './net.js';
 import { DEFAULT_TURN_BUDGET } from './execution.js?v=2026.10.25.1';
 import { NEXUS_ARCHITECTURE_SPEC } from './nexus.js';
@@ -259,10 +260,17 @@ function syncMultimodalSelects(store) {
   const vision = resolveVisionModel(settings.visionModel);
   const gatewayId = store?.state?.gatewayId || DEFAULT_GATEWAY_ID;
   const grokAllowed = !effectiveModeration(settings) && (gatewayId === 'grok' || (gatewayId === DEFAULT_GATEWAY_ID && gatewayBase() !== GATEWAY_CN));
-  const visionOptions = VISION_MODELS.filter(m => m.id !== GROK_SENSITIVE_VISION_MODEL || grokAllowed);
+  // .cn 节点会按地区拒绝国外多模态模型（实测 403 model_region_restricted：gemini / claude / gpt / grok 全部拒），
+  // 所以这里直接不展示它们——不让人选到一个必然失败的模型。
+  const cnLine = gatewayId === DEFAULT_GATEWAY_ID && gatewayBase() === GATEWAY_CN;
+  const regionOk = (id) => !cnLine || !isCnUnavailableModel(GATEWAY_CN, id);
+  const visionOptions = VISION_MODELS.filter(m => (m.id !== GROK_SENSITIVE_VISION_MODEL || grokAllowed) && regionOk(m.id));
   if (!visionOptions.some(m => m.id === vision)) visionOptions.unshift({ id: '', label: localeText('当前识图选项不可用，请重新选择', 'Selected vision model unavailable'), tag: localeText('未发送', 'Not sent'), note: localeText('请在当前网关选择可用模型', 'Pick an available model on the current gateway'), tagEn: 'Not sent', noteEn: 'Choose a compatible vision model' });
   // 音视频解析模型已合并为一个设置：videoModel 为存档主键，audioModel 与其保持同值（兼容旧快照与工具 ctx）
   const av = resolveVideoModel(settings.videoModel || settings.audioModel);
+  // .cn 线路下视频/音频识别模型全部是国外 Gemini，可用列表会清空 → 给一条说明占位，并把当前值显示为「不可用」
+  const avOptions = VIDEO_MODELS.filter(m => regionOk(m.id));
+  const avList = avOptions.length ? avOptions : [{ id: '', label: localeText('当前线路不提供音视频识别', 'No audio/video model on this route'), tag: localeText('不可用', 'Unavailable'), note: localeText('.cn 节点按地区拒绝 Gemini 系模型（403），把网关线路切到 .com 后可用', 'The .cn route rejects Gemini models per region (403); switch the route to .com to use them'), tagEn: 'Unavailable', noteEn: 'Switch the gateway route to .com' }];
   // 生图模型随会话保存（store.state.imageModel），不在 settings 里；不在目录内的值退回默认
   const image = isImageGenSelection(store && store.state && store.state.imageModel) ? store.state.imageModel : DEFAULT_IMAGE_MODEL;
   // 视频生成模型：全局设置（settings.videoGenModel），不在目录内的值退回默认
@@ -275,14 +283,14 @@ function syncMultimodalSelects(store) {
     .map((f) => ({ id: f.id, label: f.label, tag: f.tag, note: f.note, tagEn: f.tagEn, noteEn: f.noteEn }));
   fillModelSelect($('#set-image-model'), imageFamilies, imageFamilyOf(image) || 'gpt-image-2');
   fillModelSelect($('#set-vision-model'), visionOptions, visionOptions.some(m => m.id === vision) ? vision : '');
-  fillModelSelect($('#set-av-model'), VIDEO_MODELS, av);
+  fillModelSelect($('#set-av-model'), avList, avOptions.some(m => m.id === av) ? av : '');
   // 决策层：Jev 版本（每轮路由判断 + 内容审核的 Jev 调用共用）
   const decision = setActiveJevModel(settings.decisionModel || JEV_MODEL);
   fillModelSelect($('#set-decision-model'), JEV_VERSIONS.map((v) => ({ id: v.id, label: v.label, tag: localeText('决策', 'Decision'), note: v.note, tagEn: 'Decision', noteEn: v.note })), decision);
   const note = $('#set-mm-note');
   if (note) {
     const vi = visionOptions.find((m) => m.id === vision) || { label: localeText('识图选项不可用，请重新选择', 'Vision selection unavailable; choose another') };
-    const vd = VIDEO_MODELS.find((m) => m.id === av) || {};
+    const vd = avList.find((m) => m.id === av) || {};
     const im = IMAGE_MODELS.find((m) => m.id === image) || {};
     note.textContent = `${im.label || image} · ${vi.label || vision} · ${vd.label || av}`;
   }

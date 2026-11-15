@@ -33,8 +33,17 @@ export function normalizeReasoningLevel(v) {
   return REASONING_LEVELS.includes(s) ? s : 'medium';
 }
 
+import { t } from './i18n.js?v=2026.10.25.1';
+
 export function reasoningLevelLabel(v) {
   return LABELS[normalizeReasoningLevel(v)];
+}
+
+// 界面用档位名：中文用 HINTS（极速/轻量/均衡/深入/可委派/多专家复核），
+// 其余语言走 i18n 目录（此前界面上一直显示英文 Mini…Ultra，中文界面里特别突兀）。
+export function reasoningLevelI18nLabel(v) {
+  const lv = normalizeReasoningLevel(v);
+  return t(HINTS[lv], {}, undefined) || LABELS[lv];
 }
 
 export function reasoningLevelHint(v) {

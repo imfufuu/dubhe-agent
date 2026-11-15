@@ -2,7 +2,7 @@ import { registerOfflineCache } from './register-cache.js';
 import { installSmoothDetails } from './ui-motion.js?v=2026.10.25.1';
 import { installLanguage } from './ui-language.js?v=2026.10.25.1';
 installLanguage();
-import { installNavMenu } from './home-nav.js';  // 顶栏决不换行：放不下折成菜单
+import { installNavMenu } from './home-nav.js?v=2026.10.25.1';  // 顶栏决不换行：放不下折成菜单
 installNavMenu();
 import { readThemePreference, writeThemePreference, THEME_STORAGE_KEY, LEGACY_HOME_THEME_KEY } from './theme.js';
 import { TRACK } from './home-beats.js';
@@ -722,6 +722,103 @@ function watchReveal() {
 
 function bindFaqAccordion() { installSmoothDetails(document, '.faq details'); }
 
+/* ── 功能枝（item 10） ──────────────────────────────────────────────
+   SVG 里每个 .branch-group 是一条枝；列表与能力卡共用 data-branch。
+   悬停/聚焦更新下方提示行；点击滚动到对应能力卡并短暂高亮。 */
+const BRANCH_NOTES = {
+  build: '浏览器内执行 JS / Pyodide / C++，改动按路径局部替换',
+  files: '读写、追加、替换、差分与应用补丁，工作区整包下载',
+  verify: '本地伴侣下用真实 Chromium 点击、输入、重载、截图',
+  read: '识图、分析视频与 PDF，CSV 转 SVG 图表',
+  share: '多选消息导出长图或离线 HTML',
+  control: '中英文界面、语音输入、后台完成通知',
+};
+function mountFeatureTree() {
+  const section = document.querySelector('.tree-section');
+  if (!section) return;
+  const caption = section.querySelector('#tree-caption');
+  const baseCaption = caption ? caption.textContent : '';
+  const groups = [...section.querySelectorAll('.tree-map .branch-group')];
+  const items = [...section.querySelectorAll('.tree-item')];
+  const flash = (branch) => {
+    const card = document.querySelector(`#capabilities .card[data-branch="${branch}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.remove('is-flash');
+    void card.offsetWidth;
+    card.classList.add('is-flash');
+    setTimeout(() => card.classList.remove('is-flash'), 1400);
+  };
+  const announce = (branch) => {
+    if (!caption) return;
+    caption.textContent = branch && BRANCH_NOTES[branch] ? BRANCH_NOTES[branch] : baseCaption;
+  };
+  for (const g of groups) {
+    const branch = g.dataset.branch;
+    g.addEventListener('mouseenter', () => announce(branch));
+    g.addEventListener('focus', () => announce(branch));
+    g.addEventListener('mouseleave', () => announce(''));
+    g.addEventListener('blur', () => announce(''));
+    g.addEventListener('click', () => { g.classList.add('is-hit'); flash(branch); });
+    g.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault(); flash(branch);
+    });
+  }
+  for (const item of items) {
+    const branch = item.dataset.branch;
+    item.addEventListener('click', () => flash(branch));
+    item.addEventListener('mouseenter', () => announce(branch));
+    item.addEventListener('focus', () => announce(branch));
+  }
+  // 进视口再画枝（避免首屏之外提前播完）
+  if (typeof IntersectionObserver === 'function') {
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) { section.classList.add('in-view'); io.disconnect(); }
+    }, { threshold: 0.22 });
+    io.observe(section);
+  } else section.classList.add('in-view');
+}
+
+/* ── 打字机（item 13） ──────────────────────────────────────────────
+   任何带 data-type 的元素在进入视口时逐字写入（保留 <br> 与子标签结构），
+   文案在写入前先取原文，因此不会和翻译互相打架。 */
+function mountTypewriter() {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const targets = [...document.querySelectorAll('[data-type]')];
+  if (!targets.length) return;
+  const typeOne = (node) => {
+    if (node.dataset.typed) return;
+    node.dataset.typed = '1';
+    // 只打纯文本行；含子元素（<br>、<em>）时按行分段后重新拼
+    const html = node.innerHTML;
+    if (reduce) return;
+    const lines = html.split(/<br\s*\/?>/i);
+    const plain = lines.every((l) => !/[<>]/.test(l));
+    node.classList.add('is-typing');
+    if (!plain) { node.classList.remove('is-typing'); return; }
+    node.textContent = '';
+    let li = 0, ci = 0;
+    const step = () => {
+      const chars = Array.from(lines[li]);
+      if (ci < chars.length) {
+        node.textContent = lines.slice(0, li).join('\n') + chars.slice(0, ++ci).join('');
+        setTimeout(step, 26 + (ci % 3) * 9);
+        return;
+      }
+      if (li + 1 < lines.length) { li += 1; ci = 0; setTimeout(step, 140); return; }
+      node.innerHTML = html;
+      node.classList.remove('is-typing');
+    };
+    setTimeout(step, 120);
+  };
+  if (typeof IntersectionObserver !== 'function') { targets.forEach(typeOne); return; }
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) if (entry.isIntersecting) { typeOne(entry.target); io.unobserve(entry.target); }
+  }, { threshold: 0.6 });
+  targets.forEach((t) => io.observe(t));
+}
+
 if (themeBtn) {
   themeBtn.addEventListener('click', () => flipTheme());
 }
@@ -737,6 +834,8 @@ if (initialView && history.replaceState) {
 pinTop();
 prepareReveal();
 bindFaqAccordion();
+mountFeatureTree();
+mountTypewriter();
 
 const navBrand = document.querySelector('.nav .brand');
 if (navBrand) {

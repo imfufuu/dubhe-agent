@@ -26,6 +26,8 @@ const DEMO_SCRIPTS = {
     replay: '↻ 重播',
     running: '执行中…',
     writing: '写入中…',
+    editWriting: (n) => (n > 1 ? `写入 ${n} 个文件` : '写入文件'),
+    editDone: (n) => (n > 1 ? `已编辑 ${n} 个文件` : '已编辑文件'),
     commandTooltip: (s) => `总耗时 ${s}s（模拟）`,
     footer: (s) => `命令总耗时 ${s}s · 模拟`,
     actions: { copy: '复制本轮回复', rollback: '回滚', regen: '重新生成', up: '赞', down: '踩', share: '分享本轮' },
@@ -49,6 +51,8 @@ const DEMO_SCRIPTS = {
     replay: '↻ Replay',
     running: 'Running…',
     writing: 'Writing…',
+    editWriting: (n) => (n > 1 ? `Writing ${n} files` : 'Writing file'),
+    editDone: (n) => (n > 1 ? `Edited ${n} files` : 'Edited file'),
     commandTooltip: (s) => `Total ${s}s (simulated)`,
     footer: (s) => `Command time ${s}s · simulated`,
     actions: { copy: 'Copy this reply', rollback: 'Roll back', regen: 'Regenerate', up: 'Good', down: 'Bad', share: 'Share this turn' },
@@ -74,7 +78,9 @@ const make = (tag, cls, text) => {
 
 // Deterministic micro-pauses make replay/test behavior reproducible, not a fast ticker.
 export function demoCharacterDelay(char, index, inputMode = false) {
-  const base = inputMode ? 48 + (index % 5) * 9 : 38 + (index % 4) * 12;
+  // 输入框里必须看得出是「一个字一个字敲」：34–58ms/字 + 标点停顿，一句话约 4–5 秒；
+  // 太快（<30ms）会整段瞬间蹦出来，反而像粘贴。正文流式维持 38ms 起。
+  const base = inputMode ? 34 + (index % 4) * 8 : 38 + (index % 4) * 8;
   return base + (/[。！？.!?]/.test(char) ? 200 : /[，、,;；:：\n]/.test(char) ? 90 : 0);
 }
 
@@ -130,7 +136,7 @@ export function mountHomeDemo(root, { autoStart = true, delay = (ms) => new Prom
   async function play() {
     const S = demoScript();
     const run = ++generation; animation?.cancel(); animation = null; started = true; follow = true;
-    messages.replaceChildren(); input.value = ''; input.style.height = ''; root.dataset.phase = 'typing';
+    messages.replaceChildren(); input.value = ''; input.style.height = ''; root.querySelector('.composer')?.classList.remove('is-multiline'); root.dataset.phase = 'typing';
     status.textContent = S.statusTyping;
     const check = () => { if (run !== generation) throw new DOMException('Replay', 'AbortError'); };
     const wait = async (ms) => {
@@ -142,12 +148,21 @@ export function mountHomeDemo(root, { autoStart = true, delay = (ms) => new Prom
       if (n._userToggle == null) n.classList.remove('expanded');
       n._syncFold?.(); scroll();
     };
+    // 输入框与对话页同一套度量：内容超过一行就切 is-multiline（文本占满一行、按钮换行），
+    // 高度按 scrollHeight 撑开，和真实 Composer 的自动增高一致。
+    const syncComposer = (node) => {
+      node.style.height = 'auto';
+      const h = Math.min(node.scrollHeight, 76);
+      node.style.height = `${h}px`;
+      const wrap = node.closest('.composer');
+      if (wrap) wrap.classList.toggle('is-multiline', h > 24);
+    };
     const streamInput = async (node, value) => {
       const chars = Array.from(value), stride = reduce ? chars.length : 1;
       for (let i = 0; i < chars.length; i += stride) {
         await wait(demoCharacterDelay(chars[i], i, true));
         node.value = chars.slice(0, i + stride).join('');
-        node.style.height = 'auto'; node.style.height = `${Math.min(node.scrollHeight, 70)}px`;
+        syncComposer(node);
         scroll();
       }
     };
@@ -167,11 +182,16 @@ export function mountHomeDemo(root, { autoStart = true, delay = (ms) => new Prom
       const n = assistant(), body = make('div', 'md-body'), p = make('p', ''); body.append(p); n.append(body);
       await wait(220); await streamChunks(body, p, text); await wait(180); return n;
     };
+    // 每个文件一个独立步骤：写完一个、收起，再开始下一个——不再两个窗口并行推进。
+    // 预览基线用空串：流式时每一行都是「新增」，jsdiff 不会随着内容增长把早先的新增行
+    // 重新对齐成上下文行（那正是「写着写着丢了几行」的由来）。
     const edit = async (specs) => {
       const n = make('div', 'edited-files expanded'); assistant().append(n);
-      const calls = [], disk = new Map(specs.map((s) => [s.path, s.before]));
-      const fs = { read: (p) => disk.get(p) || '' };
-      const paint = (live) => paintEditFoldContent(n, { icon: ICON.edited, label: live ? 'Writing files' : `Edited file${specs.length > 1 ? `s ${specs.length}` : ''}`,
+      const calls = [], settled = new Map();
+      // 写入完成前读回空串（基线 = 空文件 → 逐行新增，流式期间不会「丢行」）；
+      // 完成后读回真实内容（快照），折叠卡片保留完整改动。
+      const fs = { read: (path) => settled.get(path) || '' };
+      const paint = (live) => paintEditFoldContent(n, { icon: ICON.edited, label: live ? S.editWriting(specs.length) : S.editDone(specs.length),
         paths: specs.map((s) => s.path), discarded: new Set(), preview: buildFileEditPreview(calls, fs), live, state: live ? S.writing : '' });
       for (const [i, spec] of specs.entries()) {
         const call = { id: `demo-write-${i}`, name: 'write_file', status: 'running', args: { path: spec.path, content: '' } };
@@ -181,7 +201,7 @@ export function mountHomeDemo(root, { autoStart = true, delay = (ms) => new Prom
         for (let at = 0; at < chars.length; at += stride) {
           await wait(105 + (at % 3) * 30); call.args.content = chars.slice(0, at + stride).join(''); paint(true); scroll();
         }
-        disk.set(spec.path, spec.after); call.status = 'ok'; paint(true);
+        call.status = 'ok'; settled.set(spec.path, spec.after); paint(true);
       }
       activity(n, false); paint(false); scroll(); await settleFold(n);
     };
@@ -207,10 +227,10 @@ export function mountHomeDemo(root, { autoStart = true, delay = (ms) => new Prom
       n.classList.toggle('fail', failed); scroll(); await settleFold(n);
     };
     try {
-      await wait(700); await streamInput(input, S.prompt); await wait(650);
+      await wait(420); await streamInput(input, S.prompt); await wait(380);
       const origin = input.getBoundingClientRect();
       // Clear BEFORE inserting/animating the bubble: never show two copies in flight.
-      input.value = ''; input.style.height = ''; root.dataset.phase = 'sending';
+      input.value = ''; input.style.height = ''; root.querySelector('.composer')?.classList.remove('is-multiline'); root.dataset.phase = 'sending';
       const user = make('div', 'msg msg-user'), bubble = make('div', 'bubble md-body');
       bubble.append(make('p', '', S.prompt)); user.append(bubble); messages.append(user); messages.scrollTop = 0;
       animation = animateMessageSend(bubble, origin, { reducedMotion: reduce });
@@ -222,7 +242,10 @@ export function mountHomeDemo(root, { autoStart = true, delay = (ms) => new Prom
       for (const path of ['date_utils.py', 'tests/test_date.py']) list.append(make('li', 'mono', path));
       inner.append(list); detail.append(inner); read.append(detail); assistant().append(read); bindFold(read); activity(read, true); scroll();
       await wait(1600); activity(read, false); read.querySelector('.chip-name').textContent = 'Explored files 2'; await settleFold(read);
-      await edit([{ path: 'date_utils.py', before: BEFORE, after: AFTER }, { path: 'tests/test_date.py', before: '', after: TESTS }]);
+      // 分步：先改实现，收起；再补测试，收起
+      await edit([{ path: 'date_utils.py', before: BEFORE, after: AFTER }]);
+      await wait(320);
+      await edit([{ path: 'tests/test_date.py', before: '', after: TESTS }]);
       await command('pytest -q', 'FAILED tests/test_date.py::test_dst_gap\nAssertionError: expected 03:30\n1 failed, 11 passed in 1.64s', true, 1640);
       await say(S.gap);
       await edit([{ path: 'date_utils.py', before: AFTER, after: AFTER + '\n' + GAP_FIX }]);

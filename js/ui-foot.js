@@ -1,4 +1,4 @@
-import { reasoningLevelLabel } from './reasoning.js?v=2026.10.25.1';
+import { reasoningLevelI18nLabel } from './reasoning.js?v=2026.10.25.1';
 import { turnRange } from './editpreview.js?v=2026.10.25.1';
 import { fmtClock, fmtAgo } from './ui-common.js?v=2026.10.25.1';
 import { formatDateTime, t } from './i18n.js?v=2026.10.25.1';
@@ -19,7 +19,7 @@ export function createAssistantFootPainter(store) {
       item.reasoning || item.thoughtHidden || item.usage?.reasoning || item.thinkingBlocks?.length
     ));
     const bits = [];
-    if (message.reasoningLevel && message.reasoningLevel !== 'off') bits.push(reasoningLevelLabel(message.reasoningLevel));
+    if (message.reasoningLevel && message.reasoningLevel !== 'off') bits.push(reasoningLevelI18nLabel(message.reasoningLevel));
     const noThought = bits.length > 0 && !hasThought;
     if (noThought) bits.push(t('未思考'));
     else if (!bits.length && hasThought) bits.push(t('已收到思考内容'));

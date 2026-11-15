@@ -4,6 +4,7 @@
 // 依赖 jsdom（npm ci 会装；CI 必跑本文件，未安装时本地自动跳过）。
 //   node tests/dom-smoke.mjs          # 需 npm i -D jsdom
 import fs from 'node:fs';
+import { normalizeChoiceRequest } from '../js/choices.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -1005,7 +1006,14 @@ store.state.files = agent.fs.export();
 store.notify();
 ui.renderFiles();
 click($$('#file-list .ft-file').find((n) => rowPath(n) === 'outputs/report.xlsx'));
-await new Promise((r) => setTimeout(r, 30));
+// 把「等 30ms」换成「等到工作表标签出现」：Office 预览是异步模块加载，
+// 30ms 只在空载时稳定，整套回归并行跑起来就会偶发失败（不是功能回归）。
+{
+  const deadline = Date.now() + 4000;
+  while (Date.now() < deadline && !$('#file-viewer .fv-sheet-tab')) {
+    await new Promise((r) => setTimeout(r, 40));
+  }
+}
 ok('xlsx 在查看器内渲染出表格与工作表标签', !!$('#file-viewer .fv-office .fv-sheet-tab') && /苹果/.test($('#file-viewer .fv-office')?.innerHTML || ''), ($('#file-viewer .fv-office')?.innerHTML || '空').slice(0, 80));
 ok('xlsx 默认停在第一张表', $('#file-viewer .fv-sheet-tab.active')?.textContent === '销量', $('#file-viewer .fv-sheet-tab.active')?.textContent);
 const secondTab = $$('#file-viewer .fv-sheet-tab').find((t) => t.textContent === '备注');
@@ -1176,7 +1184,13 @@ console.log('\n选择摘要与会话草稿');
 {
   const session = store.createSession();
   store.pushMessage({ role: 'user', text: '选择问题' });
-  const m = store.pushMessage({ role: 'assistant', done: true, text: ':::choice 第一题\n- 是\n- 否\n:::\n\n:::choice 第二题\n- 甲\n- 乙\n:::', choiceResults: { 0: [{ question: '第一题', answer: '是', other: '' }, { question: '第二题', answer: '', other: '自定义答案' }] } });
+  // 2026-11：选择框由 ask_choice 工具给出（choiceRequest），正文不再有 :::choice 语法
+  const m = store.pushMessage({ role: 'assistant', done: true, text: '两个问题',
+    choiceRequest: normalizeChoiceRequest({ questions: [
+      { question: '第一题', options: ['是', '否'] },
+      { question: '第二题', options: ['甲', '乙'] },
+    ] }).groups,
+    choiceResults: { 0: [{ question: '第一题', answer: '是', other: '' }, { question: '第二题', answer: '', other: '自定义答案' }] } });
   store.pushMessage({ role: 'user', choiceReply: true, text: '第一题\n是\n\n第二题\n自定义答案' });
   ui.rebuildMessages();
   const summary = $(`[data-id="${m.id}"] .choice-result`);

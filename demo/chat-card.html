@@ -17,9 +17,16 @@
   .demo-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; color: var(--fg-3); font-size: 11px; border-bottom: 1px solid var(--line); }
   .demo-bar button { border: 0; background: none; color: var(--fg-2); font: inherit; cursor: pointer; }
   .card-root .messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 16px; scroll-behavior: auto; }
-  .card-root .composer-wrap { flex: 0 0 auto; }
-  .card-root .composer { min-height: 48px; }
-  .card-root #composer-input { font-size: 12px; line-height: 1.6; min-height: 20px; max-height: 70px; }
+  /* 演示输入框与对话页同一套度量：相同时字号 / 行高 / 内边距 / 圆角，
+     多行时切到 is-multiline（文本占满一行、控件换到下一行），两边看起来是同一个控件。 */
+  .card-root .composer-wrap { flex: 0 0 auto; padding: 0 14px 8px; }
+  .card-root .composer { min-height: 48px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "attach input send"; gap: 10px; padding: 9px 9px 9px 14px; border-radius: 24px; }
+  .card-root .composer.is-multiline { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "input input" "attach send"; row-gap: 6px; }
+  .card-root #composer-input { font-size: var(--ui-fs-13_5px, 13.5px); line-height: 22px; min-height: 22px; max-height: 76px; padding: 0; }
+  .card-root .composer.is-multiline #composer-input { align-self: start; }
+  .card-root #attach-btn { grid-area: attach; align-self: center; width: 26px; height: 26px; margin: 0; flex-shrink: 0; }
+  .card-root #attach-btn svg { width: 15px; height: 15px; }
+  .card-root #send-btn { grid-area: send; width: 30px; height: 30px; font-size: 14px; }
   .card-root .edit-preview .ep-body { max-height: 140px; }
   .demo-toggle { cursor: pointer; }
   .demo-toggle:focus-visible { outline: 2px solid var(--fg-3); outline-offset: 3px; border-radius: 3px; }
@@ -31,6 +38,9 @@
   <div class="messages" id="messages" aria-label="Agent 演示对话"></div>
   <div class="composer-wrap">
     <div class="composer">
+      <button id="attach-btn" type="button" disabled tabindex="-1" aria-hidden="true" title="演示中不接收附件">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+      </button>
       <textarea id="composer-input" rows="1" readonly aria-label="演示用户逐字输入" placeholder="你出想法，Dubhe 来实现"></textarea>
       <button id="send-btn" type="button" disabled title="自动发送演示" aria-label="演示自动发送"><span id="send-ico">↑</span></button>
     </div>

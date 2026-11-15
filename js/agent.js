@@ -73,6 +73,7 @@ import {
   verifyRuntimePremises,
 } from './nexus.js';
 import { moderateUserTurn } from './moderation.js?v=2026.10.25.1';
+import { applyAllRedactions } from './media-redaction.js';
 import { DEFAULT_GATEWAY_ID, getGateway } from './gateway-registry.js?v=2026.10.25.1';
 import { isNetworkOffline } from './offline-network.js';
 import { OFFLINE_MODEL_ID, isOfflineModelId } from './offline-model-config.js';
@@ -150,6 +151,7 @@ import {
 import { createToolRunner } from './toolrunner.js?v=2026.10.25.1';
 import { finalizeTurn } from './turnfinalizer.js?v=2026.10.25.1';
 import { checklistBlocksEnd, checklistReminder, recordChecklistCall, interruptChecklist } from './checklist.js';
+import { normalizeChoiceRequest } from './choices.js';
 import { formatAuditGoalsReport, auditBoundaryStatement } from './audit.js?v=2026.10.25.1';
 // P3：编辑直播预览保持独立模块，旧缓存组合下缺少它也不影响核心对话。
 import { buildFileEditPreview, formatEditPreviewNote, pathsOfEdits } from './editpreview.js?v=2026.10.25.1';
@@ -327,7 +329,10 @@ export function createAgent(store, hooks = {}) {
   let abortController = null;
   let currentTurnUserId = null; // 决策反馈
   let status = 'idle'; // idle | moderating | thinking | streaming | executing | done | error | cancelled
-  let turnChecklist = null, checklistNudges = 0, checklistOwnerId = null; // 复杂任务清单（回合内；只挂在首次创建的那条消息上）
+  // 复杂任务清单（回合内；只挂在首次创建的那条消息上）
+  let turnChecklist = null, checklistNudges = 0, checklistOwnerId = null;
+  // ask_choice 生成选择框：本轮立即终止，等用户点选后由下一次请求继续
+  let turnChoiceRequest = null;
 
   // UI 钩子统一经 emit 分发：钩子缺失或抛错都不得打断对话循环。
   // 线上教训：GitHub Pages 对 JS 子资源有 ~10 分钟缓存，浏览器可能拿到「新版 main.js +
@@ -1441,11 +1446,22 @@ export function createAgent(store, hooks = {}) {
             syncFS();
             store.pushMessage({ role: 'tool', toolCallId: call.id, name: call.name, content: result });
             if (call.name === 'checklist' && !isErr) turnChecklist = recordChecklistCall(store, checklistOwnerId ||= assistantMsg.id, call.args, call.id);
+            if (call.name === 'ask_choice' && !isErr) {
+              const req = normalizeChoiceRequest(call.args || {});
+              if (req.ok) turnChoiceRequest = req.groups;
+            }
             emit('onToolResult', call, result);
           }
           telemetry.subagentDispatches = turn.subagentReports.length;
           lastStepFailed = roundHasError;
           taskLedger.advance(iterations + 1, toolCalls.map((c) => c.name), roundHasError);
+          // ── ask_choice：问题已经交给用户，任务就此终止（不再续跑、不再写正文）──
+          if (turnChoiceRequest) {
+            store.updateMessage(assistantMsg.id, { choiceRequest: turnChoiceRequest, done: true });
+            setStatus('done');
+            emit('onTurnEnd');
+            return;
+          }
         }
         // 达到迭代上限
         if (TOOL_LOOP_MAX > 0) {
@@ -1618,7 +1634,15 @@ export function createAgent(store, hooks = {}) {
     setStatus('moderating');
     try {
       const apiKey = effectiveApiKey(store.state.apiKey);
-      return await moderateUserTurn({ text: userText, attachments, apiKey, signal: ctrl ? ctrl.signal : undefined, remoteImageReview: store.state.settings.imageRemoteReview !== false, gatewayId: store.state.gatewayId || DEFAULT_GATEWAY_ID, gatewayBaseUrl: ((store.state.gatewayBaseUrls || {})[store.state.gatewayId || DEFAULT_GATEWAY_ID] || ''), model: store.state.model || '' });
+      return await moderateUserTurn({
+        text: userText, attachments, apiKey, signal: ctrl ? ctrl.signal : undefined,
+        remoteImageReview: store.state.settings.imageRemoteReview !== false,
+        // 敏感媒体自动打码：默认开启，随「内容审核」总开关生效
+        redactSensitive: store.state.settings.autoRedact !== false,
+        gatewayId: store.state.gatewayId || DEFAULT_GATEWAY_ID,
+        gatewayBaseUrl: ((store.state.gatewayBaseUrls || {})[store.state.gatewayId || DEFAULT_GATEWAY_ID] || ''),
+        model: store.state.model || '',
+      });
     } catch (err) {
       if (err && (err.name === 'AbortError' || (ctrl && ctrl.signal && ctrl.signal.aborted))) throw err;
       const reason = err && err.name === 'ModerationTimeoutError' ? '总预算超时' : '审核异常';
@@ -1867,6 +1891,27 @@ export function createAgent(store, hooks = {}) {
       try {
         const moderation = await runContentModeration(userText, forModeration);
         if (moderation && moderation.blocked) { removePreviewTurn(userMsg, checkpoint); blockByModeration(moderation); return; }
+        // 敏感媒体自动打码：命中部位框在本地像素化后照常上传（原图不落盘、不发送）
+        const redactions = moderation && Array.isArray(moderation.redactions) ? moderation.redactions : [];
+        if (redactions.length) {
+          try {
+            // 图片就地像素化；视频按关键帧检测 + 中间帧追踪逐帧打码后重编码（编排见 media-redaction.js）
+            const info = await applyAllRedactions(attachments, redactions, {
+              onVideoStart: (v) => emit('onMediaRedactionStart', v),
+            });
+            if (info.count) {
+              store.updateMessage(userMsg.id, { attachments, redaction: info });
+              emit('onMediaRedacted', info, userMsg);
+              store.notify();
+            }
+          } catch (err) {
+            // 打码失败绝不放行未处理的媒体：按审核拦截收尾（附件还没进沙箱）
+            console.warn('[Dubhe Agent] 敏感媒体打码失败，按拦截处理', err);
+            removePreviewTurn(userMsg, checkpoint);
+            blockByModeration({ image: { blocked: true, reason: String(err && err.message || err) } });
+            return;
+          }
+        }
       } catch (err) {
         if (err && err.name === 'AbortError') { removePreviewTurn(userMsg, checkpoint); setStatus('cancelled'); emit('onCancelled'); return; }
         console.warn('[Dubhe Agent] 内容审核异常，已 fail-open 放行本轮', err);

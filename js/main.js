@@ -105,6 +105,17 @@ const hooks = {
   onTurnTiming: (ms) => ui && ui.onTurnTiming(ms),
   onCancelled: () => { ui && ui.onCancelled && ui.onCancelled(); toast('已停止生成', 'warn'); ui && ui.updateStats(); },
   onModerationCleared: () => { ui && ui.rebuildMessages && ui.rebuildMessages(); ui && ui.renderSessions(); ui && ui.updateStats(); },
+  // 视频打码要实时播放一遍来重编码，先给一句「正在处理」，避免看起来卡住
+  onMediaRedactionStart: (info) => {
+    const n = (info && info.videos) || 1;
+    toast(localeText(`正在为 ${n} 段视频逐帧打码（关键帧检测 + 中间帧追踪），时长与视频一致…`, `Censoring ${n} video(s) frame by frame (keyframe detection + tracking) — this takes about the clip length…`), 'ok', 6000);
+  },
+  // 敏感媒体自动打码：达到阈值但不拦截，打完码照常上传（消息里还会留一行说明）
+  onMediaRedacted: (info) => {
+    if (!info || !info.count) return;
+    globalThis.__dubheDebugLog && globalThis.__dubheDebugLog('moderation.redacted', info.notice || info.count);
+    toast(info.notice || localeText(`已自动打码 ${info.count} 处敏感区域，媒体照常上传`, `${info.count} sensitive region(s) auto-censored; media uploaded as usual`), 'ok', 6000);
+  },
   onModerationBlocked: (_m, result) => {
     const timedOut = !!(result && result.image && result.image.timeout);
     toast(timedOut ? localeText('图片审核超时，本轮已阻止（未进沙箱），请稍后重发', 'Image review timed out; this turn was blocked (not sent to the sandbox). Please resend later.') : localeText('该内容已被审核', 'This content was flagged by moderation'), 'warn', 7000);

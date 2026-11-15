@@ -50,7 +50,7 @@ export function installSmoothDetails(root, selector = 'details') {
       const end = detail.getBoundingClientRect().height;
       detail.open = true; detail.style.overflow = 'hidden';
       const a = detail.animate([{ height: `${start}px` }, { height: `${end}px` }], {
-        duration: wanted ? 300 : 260, easing: 'cubic-bezier(.22,1,.36,1)',
+        duration: wanted ? 300 : 190, easing: wanted ? 'cubic-bezier(.22,1,.36,1)' : 'cubic-bezier(.4,0,1,1)',
       });
       animation = a;
       a.onfinish = () => { if (animation !== a) return; detail.open = wanted; detail.style.overflow = ''; detail.classList.remove('is-closing'); animation = null; };

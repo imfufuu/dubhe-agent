@@ -20,7 +20,7 @@ import { providerOf, supportsFastMode, DEFAULT_IMAGE_MODEL, APP_VERSION, APP_REL
 import { DEFAULT_GATEWAY_ID, getGateway } from './gateway-registry.js?v=2026.10.25.1';
 import { syncGatewayKeyModal, validateGatewayKey } from './ui-gateway-key.js?v=2026.10.25.1';
 import { isSmartRouter, ROUTER_ICON_SVG, SMART_ROUTER_LABEL, modelDisplayName } from './smartrouter.js?v=2026.10.25.1';
-import { REASONING_LEVELS, normalizeReasoningLevel, reasoningLevelLabel, reasoningLevelHint } from './reasoning.js?v=2026.10.25.1';
+import { REASONING_LEVELS, normalizeReasoningLevel, reasoningLevelHint, reasoningLevelI18nLabel } from './reasoning.js?v=2026.10.25.1';
 import { isGptModel, reasoningSummaryItems } from './reasoning-summary.js';
 import { fileBytesFromValue, withExtension, mimeFromPath } from './zip.js';
 import { getTransport } from './api.js?v=2026.10.25.1';
@@ -70,9 +70,9 @@ const EDIT_PREVIEW_REFRESH_MS = PREVIEW_REFRESH_MS;
 // P4：Markdown / 消息片段渲染与 DOM 小工具已拆到 ui-markdown.js（纯函数，不依赖 mountUI 闭包）
 import {
   $, $$, el, esc, safeImgSrc, sanitizeSvgRaw, hydrateSandboxMedia, bindFoldRows,
-  fmtSize, fmtSpan, contextBudgetLabel, videoBlobUrl, renderAttachments, highlightCode, sysReplyHtml, renderMarkdown,
+  fmtSize, fmtSpan, contextBudgetLabel, videoBlobUrl, renderAttachments, highlightCode, sysReplyHtml, renderMarkdown, choiceBoxHtml,
 } from './ui-markdown.js?v=2026.10.25.1';
-export { renderMarkdown, videoBlobUrl }; // 兼容旧导入路径（tests / 外部调用方）
+export { renderMarkdown, videoBlobUrl, choiceBoxHtml }; // 兼容旧导入路径（tests / 外部调用方）
 import { renderGeoMapSvg } from './quickviz.js?v=2026.10.25.1';
 import { toast, MAX_TOAST_STACK } from './ui-common.js?v=2026.10.25.1';
 export { toast, MAX_TOAST_STACK };
@@ -384,7 +384,7 @@ export function mountUI(store, agent) {
     thinkingToggle.classList.toggle('on', on);
     thinkingToggle.classList.toggle('ultra', on && normalizeReasoningLevel(store.state.settings.reasoningLevel) === 'ultra');
     thinkingToggle.title = on
-      ? localeText(`思考强度：${reasoningLevelLabel(store.state.settings.reasoningLevel)} · 点击调整`, `Reasoning: ${reasoningLevelLabel(store.state.settings.reasoningLevel)} · Click to adjust`)
+      ? localeText(`思考强度：${reasoningLevelI18nLabel(store.state.settings.reasoningLevel)} · 点击调整`, `Reasoning: ${reasoningLevelI18nLabel(store.state.settings.reasoningLevel)} · Click to adjust`)
       : localeText('思考已关闭 · 点击开启', 'Reasoning off · Click to enable');
     if (document.documentElement.getAttribute('data-chat-mode') === '1') thinkingToggle.title = chatModeThinkingTitle(localeText);
     syncCapLine();
@@ -397,7 +397,7 @@ export function mountUI(store, agent) {
     const rows = [`<button type="button" class="think-item${on ? '' : ' active'}" data-think="off"><span class="think-lab">Off</span><span class="think-hint">${localeText('关闭思考增强', 'Reasoning off')}</span></button>`];
     for (const lv of REASONING_LEVELS) {
       const hint = localeText(reasoningLevelHint(lv), shortEn[lv]);
-      rows.push(`<button type="button" class="think-item${on && cur === lv ? ' active' : ''}" data-think="${lv}"><span class="think-lab">${reasoningLevelLabel(lv)}</span><span class="think-hint">${esc(hint)}</span></button>`);
+      rows.push(`<button type="button" class="think-item${on && cur === lv ? ' active' : ''}" data-think="${lv}"><span class="think-lab">${reasoningLevelI18nLabel(lv)}</span><span class="think-hint">${esc(hint)}</span></button>`);
     }
     thinkMenu.innerHTML = rows.join('');
   };
@@ -428,7 +428,7 @@ export function mountUI(store, agent) {
       } else {
         store.state.settings.thinking = true;
         store.state.settings.reasoningLevel = normalizeReasoningLevel(v);
-        toast(`推理级别 ${reasoningLevelLabel(v)}`);
+        toast(`${t('推理级别')} ${reasoningLevelI18nLabel(v)}`);
       }
       store.notify();
       syncThinking();
@@ -1317,12 +1317,28 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     const msgs = store.state.messages;
     const idx = msgs.findIndex((x) => x.id === m.id);
     const followedByUser = idx >= 0 && msgs.slice(idx + 1).some((x) => x.role === 'user' && !x.silent);
-    const choiceOffset = m._displayFragment ? displayParts(msgs[idx] || m).slice(0, m._partIndex || 0).reduce((total, part) => {
-      if (part.kind !== 'text') return total;
-      const temp = document.createElement('div'); temp.innerHTML = renderMarkdown(part.text || '');
-      return total + temp.querySelectorAll('.choice-box').length;
-    }, 0) : 0;
+    // 选择框来自 ask_choice 工具（m.choiceRequest），不再解析正文语法
+    const choiceGroups = Array.isArray(m.choiceRequest) ? m.choiceRequest : [];
+    if (choiceGroups.length) {
+      let host = body.querySelector(':scope > .choice-tool');
+      if (!host) { host = document.createElement('div'); host.className = 'choice-tool'; }
+      host.innerHTML = choiceBoxHtml(choiceGroups);
+      if (!host.isConnected) body.append(host);
+      body.classList.remove('empty');
+    } else {
+      body.querySelectorAll(':scope > .choice-tool').forEach((n) => n.remove());
+    }
+    const choiceOffset = 0;
     $$('.choice-box', body).forEach((box, i) => {
+      if (choiceGroups.length) {
+        if (followedByUser && m.done && !m.cancelled && !m.error) {
+          const items = (msgs[idx]?.choiceResults || m.choiceResults)?.[i];
+          box.classList.add('choice-result');
+          const questions = $$('.choice-q', box).map(q => ({ question: q.textContent.trim() }));
+          box.innerHTML = choiceSummaryHtml(items || questions, !items);
+        } else if (m.cancelled || m.error) box.remove();
+        return;
+      }
       if (followedByUser && m.done && !m.cancelled && !m.error && !(m.toolCalls && m.toolCalls.length)) {
         const items = (msgs[idx]?.choiceResults || m.choiceResults)?.[choiceOffset + i];
         box.classList.add('choice-result');
@@ -1364,12 +1380,27 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
         wrap.insertBefore(reason, body);
       }
       // 标签统一由 thinking-labels.js 组装：进行中 Thinking… · 档位 · 用时，结束 Thought for {时长} · 档位
-      const chipLabel = thinkingChipLabel({ running: thinkRunning, ms: m.reasoningMs,
-        levelLabel: (m.reasoningLevel && m.reasoningLevel !== 'off') ? reasoningLevelLabel(m.reasoningLevel) : '', spanText: m.reasoningMs ? fmtSpan(m.reasoningMs) : '' });
+      // 档位：消息上没存 reasoningLevel（老会话 / 委派轮 / 自动档）时依次回落到 reasoningState 与当前设置，
+      // 保证「Thought for 8 seconds」后面永远有分级，而不是时有时无。
+      const tierId = (() => {
+        const own = String(m.reasoningLevel || '').toLowerCase();
+        if (own && own !== 'off') return own;
+        const state = String(m.reasoningState || '').toLowerCase();
+        if (state && state !== 'off') return state;
+        return store.state.settings?.thinking === false ? '' : String(store.state.settings?.reasoningLevel || '');
+      })();
+      const tierText = tierId ? reasoningLevelI18nLabel(tierId) : '';
+      const chipLabel = thinkingChipLabel({ running: thinkRunning, ms: m.reasoningMs, levelLabel: '', spanText: m.reasoningMs ? fmtSpan(m.reasoningMs) : '' });
       const nameEl = $('.chip-name', reason);
       const stateEl = $('.chip-state', reason);
       if (nameEl) nameEl.textContent = chipLabel.title;
-      if (stateEl) stateEl.textContent = chipLabel.state;
+      if (stateEl) {
+        const span = thinkRunning ? (chipLabel.state || '') : '';
+        const tierHtml = tierText ? `<span class="think-tier" data-tier="${esc(tierId)}">${esc(tierText)}</span>` : '';
+        const spanHtml = span ? `<span class="think-span">${esc(span)}</span>` : '';
+        const html = `${tierHtml}${tierHtml && spanHtml ? '<span class="think-dot">·</span>' : ''}${spanHtml}`;
+        if (stateEl.dataset.html !== html) { stateEl.dataset.html = html; stateEl.innerHTML = html; }
+      }
       const inner = $('.fold-inner', reason);
       const summaryMarkup = `<div class="think-summary-list" aria-live="polite"></div><div class="think-hidden think-summary-empty">${esc(localeText('等待 GPT 返回摘要标记…', 'Waiting for GPT summary markers…'))}</div>`;
       const detail = gptSummaryOnly ? summaryMarkup : '<div class="think-full-text md-body"></div>';
@@ -1884,13 +1915,17 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     // 智能路由器：任务完成后显示芯片，点击显示服务商（不暴露具体模型）
     const routerInfo = info.headMsg && info.headMsg.router ? info.headMsg.router : (m.router || null);
     if (routerInfo) {
-      parts.push(`<button type="button" class="router-chip" data-router-info="1" title="智能路由器选择的服务商 · 点击查看具体模型">${ROUTER_ICON_SVG}<span>${esc(routerInfo.chosenProvider)}</span></button>`);
+      parts.push(`<button type="button" class="router-chip" data-router-info="1" title="${esc(localeText('智能路由器选择的服务商 · 点击查看具体模型', 'Provider picked by the smart router · click for the concrete model'))}">${ROUTER_ICON_SVG}<span>${esc(routerInfo.chosenProvider)}</span></button>`);
     }
     if (info.hasUsage) {
       const s = info.summary;
       const costReady = info.turnDone;
       const costHtml = costReady ? ` · <span class="tok-cost" title="${esc(turnCostTitle(s))}">${esc(s.formatted)}</span>` : '';
-      const tipParts = [`本轮 API 用量：输入 ${s.inputTokens} tok / 输出 ${s.outputTokens} tok${s.reasoningTokens ? `（含推理 ${s.reasoningTokens} tok）` : ''}`];
+      const usageLine = localeText(
+        `本轮 API 用量：输入 ${s.inputTokens} tok / 输出 ${s.outputTokens} tok${s.reasoningTokens ? `（含推理 ${s.reasoningTokens} tok）` : ''}`,
+        `This turn: ${s.inputTokens} tok in / ${s.outputTokens} tok out${s.reasoningTokens ? ` (incl. ${s.reasoningTokens} reasoning)` : ''}`,
+      );
+      const tipParts = [usageLine];
       if (costReady) tipParts.push(...turnCostTipParts(s));
       parts.push(`<button type="button" class="tok-btn" title="${esc(tipParts.join(' · '))}">↑${s.inputTokens} ↓${s.outputTokens} tok${costHtml}</button>`);
     }
@@ -2112,21 +2147,23 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
   }
 
   // ── 状态栏（连接/生成过程可见化：脉冲状态点 + 跳动点 + 实时耗时）──────
+  // 状态栏文案全部走 i18n 目录（zh/en/ja/es/fr/de/ko/ru/ar），不写死中文、也不再只做中英二选一。
   const STATUS = {
     idle: ['', 'ok'],
     moderating: ['连接模型中', 'busy'],  // 对用户只显示「连接模型中」，不暴露审核过程（避免心理负担）；fail-closed 拦截时气泡会说明
     connecting: ['连接模型中', 'busy'],
-    thinking: [localeText('思考中', 'Thinking'), 'busy'], streaming: ['生成中', 'busy'],
+    thinking: ['思考中', 'busy'], streaming: ['生成中', 'busy'],
     executing: ['沙箱执行中', 'busy'], done: ['完成', 'ok'], error: ['出错', 'err'], cancelled: ['已停止', 'warn'],
   };
+  const statusLabel = (s) => { const [key] = STATUS[s] || STATUS.idle; return key ? t(key) : ''; };
   const DOTS = '<span class="sdots" aria-hidden="true"><i></i><i></i><i></i></span>';
   let busySince = 0;
   let busyWaitMark = 0;   // 进入 busy 时的累计暂停值；等待确认/人机验证的时间不计入任务耗时
   let busyTimer = null;
   const stopBusyTicker = () => { if (busyTimer) { clearInterval(busyTimer); busyTimer = null; } };
   function paintStatus(s) {
-    const [baseLabel] = STATUS[s] || STATUS.idle;
-    const label = [...confirmNodes.values()].some(n => !n.classList.contains('resolved')) ? localeText('等待执行权限确认', 'Waiting for execution permission') : (taskClockPauseReason() === 'human' ? localeText('等待人机验证', 'Waiting for the human check') : baseLabel);
+    const baseLabel = statusLabel(s);
+    const label = [...confirmNodes.values()].some(n => !n.classList.contains('resolved')) ? t('等待执行权限确认') : (taskClockPauseReason() === 'human' ? t('等待人机验证') : baseLabel);
     statusText.innerHTML = `${esc(label)}${DOTS}<span class="selapsed mono"></span>`;
     paintElapsed();
   }
@@ -2142,7 +2179,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
   function setStatus(s) {
     feedbackUI?.refresh(); sharingUI?.refresh();
     if (s === 'done') { const last = store.state.messages.findLast(x => x.role === 'assistant'); if (last) schedulePaint(last); }
-    const [label, cls] = STATUS[s] || STATUS.idle;
+    const label = statusLabel(s), [, cls] = STATUS[s] || STATUS.idle;
     const busy = ['moderating', 'connecting', 'thinking', 'streaming', 'executing'].includes(s);
     if (busy && presentationStopped) { presentationScope = ''; syncPresentationScope(); }
     if (busy) {
@@ -2169,7 +2206,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     if (typeof refreshActionVisibility === 'function') refreshActionVisibility();
     sendBtn.classList.toggle('stop-mode', busy);
     $('#send-ico').textContent = busy ? '■' : '↑';
-    sendBtn.title = busy ? '停止' : '发送';
+    sendBtn.title = busy ? localeText('停止', 'Stop') : localeText('发送', 'Send');
     syncSendButton();
     // 顶栏不确定进度条：连接阶段更快，让用户一眼看出「正在等模型响应」
     const bar = $('#turn-bar');
@@ -2217,7 +2254,7 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
   };
   function renderTimeStats() {
     const st = store.state.stats || {};
-    $('#time-stats').textContent = st.totalMs ? `本轮 ${fmtDur(st.lastMs)} · 累计 ${fmtDur(st.totalMs)}` : '';
+    $('#time-stats').textContent = st.totalMs ? t('本轮 {turn} · 累计 {total}', { turn: fmtDur(st.lastMs), total: fmtDur(st.totalMs) }) : '';
   }
 
   // ── 会话统计 & 导出 ───────────────────────────────────────────────────

@@ -1,0 +1,180 @@
+{
+ "host": "api.teamorouter.cn",
+ "image": "red2x2.png (2x2 纯红 PNG, 73 bytes)",
+ "results": [
+  {
+   "model": "MiniMax-M3",
+   "http": 200,
+   "answer": "红色",
+   "ms": 4927
+  },
+  {
+   "model": "deepseek-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3624
+  },
+  {
+   "model": "deepseek-flash-1017",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3014
+  },
+  {
+   "model": "deepseek-flash-free",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2841
+  },
+  {
+   "model": "deepseek-v4-flash",
+   "http": 400,
+   "answer": "ERR 模型 'deepseek-v4-flash' 在 /v1/chat/completions 不支持图片输入。请移除图片内容或改用多模态模型。",
+   "ms": 940
+  },
+  {
+   "model": "deepseek-v4-flash-free",
+   "http": 400,
+   "answer": "ERR 模型 'deepseek-v4-flash-free' 在 /v1/chat/completions 不支持图片输入。请移除图片内容或改用多模态模型。",
+   "ms": 763
+  },
+  {
+   "model": "deepseek-v4-flash-vision-exp",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3438
+  },
+  {
+   "model": "deepseek-v4-pro",
+   "http": 400,
+   "answer": "ERR 模型 'deepseek-v4-pro' 在 /v1/chat/completions 不支持图片输入。请移除图片内容或改用多模态模型。",
+   "ms": 716
+  },
+  {
+   "model": "deepseek-v4-pro-260425",
+   "http": 200,
+   "answer": "(空 content; reasoning=我们被要求只回答颜色，不说其他。图中可能是一片色彩，但没有任何图像输入。所以无法)",
+   "ms": 6182
+  },
+  {
+   "model": "doubao-seed-2.0-lite",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 750
+  },
+  {
+   "model": "doubao-seed-2.1-lite",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 1123
+  },
+  {
+   "model": "doubao-seed-2.1-pro",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 1001
+  },
+  {
+   "model": "glm-5.2",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2936
+  },
+  {
+   "model": "glm-5.3",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3651
+  },
+  {
+   "model": "glm-5.3-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3153
+  },
+  {
+   "model": "glm-5.3-flash-free",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2296
+  },
+  {
+   "model": "jev-1.13.0",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 684
+  },
+  {
+   "model": "jev-1.14.0",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 719
+  },
+  {
+   "model": "kimi-k3",
+   "http": 200,
+   "answer": "红色",
+   "ms": 6082
+  },
+  {
+   "model": "kimi-k3.1-pro",
+   "http": 200,
+   "answer": "黑色",
+   "ms": 6453
+  },
+  {
+   "model": "kimi-k3.1-pro[1M]",
+   "http": 400,
+   "answer": "ERR 模型 'kimi-k3.1-pro[1M]' 暂不支持调用，请改用 GET /v1/models 中的其他模型。",
+   "ms": 547
+  },
+  {
+   "model": "kimi-k3[1M]",
+   "http": 200,
+   "answer": "红色",
+   "ms": 12256
+  },
+  {
+   "model": "mimo-v2.6-flash",
+   "http": 200,
+   "answer": "白色",
+   "ms": 2600
+  },
+  {
+   "model": "mimo-v2.6-pro",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2411
+  },
+  {
+   "model": "minimax-m3.1-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2650
+  },
+  {
+   "model": "qwen3.7-flash",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 1689
+  },
+  {
+   "model": "qwen3.7-max",
+   "http": 200,
+   "answer": "红色",
+   "ms": 5218
+  },
+  {
+   "model": "qwen3.8-flash",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 1236
+  },
+  {
+   "model": "qwen3.8-max",
+   "http": "ERR",
+   "answer": "The read operation timed out",
+   "ms": 90323
+  }
+ ]
+}

@@ -1,10 +1,47 @@
 # Changelog
 
+## 2026-11-08 七批：多模态真机体检（2×2 图 / 合成视频 / 音频）、视频音频改用 image_url 部件、.cn 不显示国外多模态
+
+- **视频/音频请求写法失效，已修**：真机复测发现网关**静默丢弃 `file:{filename,file_data}` 部件**（8s 视频 prompt_tokens 只有 13，模型照文件名编出「一只小猫趴在窝里」）；`video_url` / `input_audio` 同样被丢。改用 **`image_url` 部件**承载视频/音频 data URL 后：8s 640×360 → prompt 537 且正确描述画面，5s 红方块 → 324 且答对，音频「先低后高」→ 117 且答对（`file` 是 42 答「听不出」）。`analyzeVideo` / `analyzeAudio` 与函数头注释一起改掉，测试断言同步（`file` 部件断言 → `image_url`）。
+- **`reasoning:false` 全面清掉**：识图/视频/音频三条路径都不再发该字段（含 `vision` 的模型一律跳过；音视频模型全是 Gemini 本就不匹配）。Gemini/Claude/GPT/Grok 都不认它，塞进去要么白跑要么把请求打死（vision-exp 上直接 503）。
+- **`.cn` 线路不显示国外多模态模型**：实测 `.cn` 对 gemini / claude / gpt / grok 一律 403 `model_region_restricted`「该模型在您所在地区暂不可用」，`/v1/models` 也直接不返回它们（67 → 29）。设置页 `syncMultimodalSelects` 在 `.cn` 下按 `isCnUnavailableModel()` 过滤识图下拉（只剩 `deepseek-v4-flash-vision-exp`），音视频下拉清空并换成说明占位「当前线路不提供音视频识别（403），切到 .com 后可用」；切回 `.com` 立即恢复。请求层被 403 挡住时，`js/vision.js` 把网关原文换成「该模型在当前网关线路不可用…请改用国内模型，或在设置里把网关线路切到 .com」。
+- **全量识图体检**：2×2 纯红 PNG（73 字节）打 67 个非生图模型 → 45 正确 / 6 答错 / 2 空回复 / 14 拒绝或不可用；设置里那 6 个候选里 5 个正常，**`grok-4.7` 稳定 503**（读 640px 真照片同样 503）。详见 [`MULTIMODAL_PROBE_REPORT.md`](./MULTIMODAL_PROBE_REPORT.md)，原始结果在 `probe/`。
+- 新增/更新测试：`cn-routing`（`.cn` 过滤与恢复）、`document-skills`（视频 image_url、不发 reasoning、403 → 可照做提示）。全量回归 **1712 项 / 95 文件 / 0 失败**。
+- **CI 修回**：`.github/workflows/ci.yml` 补回 `media-redaction` / `video-redaction` 两个 step（`agent.test.mjs` 会校验 step 与 `tests/*.mjs` 一一对应）。
+
+## 2026-11-08 六批：视频逐帧追踪打码、马赛克统一密度、GPU 探测、识图 503 修因
+
+- **视频逐帧追踪打码（新）**：以前视频命中阈值只能整段拦下（要重编码才能改像素）。现在新增 `js/video-redaction.js`：按 0→末的关键帧时刻抽帧送审，命中帧的部位框作为**锚点**，其余帧用灰度模板 SAD 做**平移追踪**（`trackTranslation(prev,next,box,{radius,maxSad})` → `{ok,dx,dy,sad}`，搜索半径 `TRACK_SEARCH_RATIO 0.06`、`TRACK_MAX_SAD 38`、模板侧限 `TRACK_MAX_SIDE 200`），逐帧把框推到当前位置再画马赛克，整段用 `MediaRecorder` 重编码回 `video/webm;codecs=vp9`（4 Mbps 上限、45s 上限）。**追踪失败不猜**：`ok:false` 时与下一帧锚点框合并（只扩不缩），不做外推。实测 3s/640×360、锚点 0.5s 与 2.5s：追踪 38 帧、丢 0 帧、块 14px、耗时 3.1s，补丁内细节 26.9/27.5/28.2 → 2.4/1.4/1.9（框外 ≈0 变化）；`visual-check/video-redact.png` 为原始/打码三联对照。
+- **快动帧复搜**：第一遍 ±6% 模板匹配跟丢时（这一帧动得快、位移超出搜索窗），把半径放大到 2.5 倍、SAD 门槛放宽 40% 再找一次，仍然找不准才退回「与下一锚点取并集」。实测 3 秒样例里 2–3 帧因此复搜命中，跟丢 0；顺带把此前 t=1.5s 那道多余的宽条马赛克（并集留下的）消掉了，框内细节 22.0/23.0/24.7 → 2.27/2.19/2.22，框外 0.02→0.01。
+- **只在峰值过线时才打码**：新增 `peakConfidence()` 与 `canRedactVideo()`，视频门槛单独设为 `VIDEO_REDACT_PEAK_SCORE 0.55`（高于图片的 .32）。峰值不过线 ⇒ 不出打码计划、走原有的拦截路径；过线才重编码打码。图片同理只取 `REDACT_MIN_SCORE` 以上的框，遮挡面积不足 `REDACT_COVERED_MIN_SCORE` 的区域不放行。
+- **马赛克密度统一**：块边长改为**整帧算一次** —— `clamp(10, 36, min(w,h)/26)`（抹痕 `bsize*0.55`、外扩 8%），同一帧里小部位和大部位用同一个格子，不再出现「这块密、那块疏」。这版把「每框按自身短边算块」的旧逻辑整个删掉。
+- **统一收口**：新增 `applyAllRedactions(attachments, redactions, { doc, onVideoProgress, onVideoStart })` 与 `buildNotice({count,parts,videos,images,imageParts})`，`js/agent.js` 里原来 35 行的图片/视频双分支塌缩成一次调用（任何异常一律 fail-closed：移除预览轮 + `blockByModeration`，绝不把未打码媒体放进沙箱）。
+- **GPU 加速（调研 + 可选启用）**：核对了 ORT 1.30 的 WebGPU EP，结论是**只有 jsep 构建带 WebGPU**，仓库里现装的是非 jsep 版，且无头 Chromium 只有 swiftshader 适配器 —— 所以做成**可选探测**：`tools/fetch-gpu-runtime.mjs`（`--check` / `--version`）负责取 `.jsep.{mjs,wasm}`；`js/moderation.js` 的 `resolveExecutionProviders()` 检测到 WebGPU 且运行时是 jsep 才挂 `webgpu`，否则静默回落 wasm，绝不因为探测失败把审核弄挂。默认路径仍是 wasm（本地实测 NudeNet 320n 单图 200–400ms，够用）。
+- **识图 503 根因（真机复现）**：拿真实抓取的 640px JPEG 打网关，`deepseek-v4-flash-vision-exp` 只要带上 `reasoning:false` 就回 `503 service_unavailable`（trace `e695b380`），去掉该字段则 200 正常返回（"这只虎斑猫正趴在浅色的沙发上…"）；同一 Key 下 `gemini-3.5-flash-lite` / `deepseek-v4-flash-vision-exp`（不带该字段）均 200，而 `deepseek-chat` / `deepseek-v3.2` 是 `model_not_available`、`deepseek-v4-flash` 明确拒绝图片输入（400）。修复：`wantsReasoningOff()` 对含 `vision` 的模型一律不发该字段；回落条件从「400 且提到 reasoning」放宽到 `shouldDropReasoning()`（400/422 提 reasoning/thinking，或 503），每次调用最多回落一次 —— 自建网关上的 DeepSeek 文本模型仍保留关思考的首轮。
+- **顺带**：路由芯片标题、本轮用量提示、发送/停止按钮 title 走 `localeText`，英文界面不再残留中文。
+- **成本明细（项 14）**：`turnCostTipParts()` 的六行（折后/官方预估 + 识图 / 音视频分析 / 生图 / 视频生成 / 子智能体）改成中英成对，英文界面鼠标悬停看到的是英文明细。
+- **390px 顶栏**：胶囊换到第二行时，左侧菜单键改为贴第一行顶边（此前在两行之间垂直居中、看着浮在半空），状态区同步补 10px 上内距。
+- **README**：`:::choice` 那段整体重写 —— 正文语法早已取消（写了只当普通文字），改为记录 `ask_choice` 工具的用法、6 题 / 2–12 选项上限、`multi` 与图片选项写法。
+- **核对结论（项 1 / 2 / 3 / 9）**：真机重扫后 —— 1100px 对话页中栏无横向溢出、390px 无溢出；英文模式下 `index.html` / `docs.html` / `app.html` 均只剩语言开关本身的「中文」二字；中文模式设置面板只剩品牌名（API Key / TeamoRouter / 模型名）为拉丁文。docs 页 367 条中文由 `js/docs-language.js` 运行时替换，静态扫描计数不代表缺翻译。
+- 新增 `tests/video-redaction.test.mjs`（11 项）、`tests/media-redaction.test.mjs`（15 项），`tests/agent.test.mjs` 补 2 项 503 回落断言；CI 加跑这两支。全量回归 **1708 项 / 95 文件 / 0 失败**。
+
+## 2026-11-08 五批：敏感媒体自动打码、导航页功能枝 / 品牌自语 / 打字机、演示卡片分步写入
+
+- **敏感媒体自动打码（新）**：本地 NudeNet 320n 除了整图打分还给部位框。审核开启时，命中阈值不再一律拦截——给**女阴 / 阴茎 / 肛门 / 胸部 / 臀部**这些检测到的区域打码，媒体照常上传，并在消息里留一行「已自动打码 N 处（部位）· 原图未上传」。新增 `js/media-redaction.js`（纯逻辑 + canvas 像素化，不联网）：坐标一律归一化，所以审核降采样不影响原图位置；每块区域按「短边只剩 4–5 块」的马赛克 + 先糊后块，实测把纹理细节从 33 压到 0.25（框外不变）。设置页新增「敏感媒体自动打码」开关（默认开，随内容审核总开关显隐，`settings.autoRedact`）。**边界写死**：只有 NudeNet 明确命中**且有部位框**的图片才改判放行；只靠 NSFWJS 分数的命中、视频抽帧命中（视频本体需要重编码才能打码）、以及同轮混有这类命中时，一律按原来的拦截处理，绝不假装「已处理」。新增 `tests/media-redaction.test.mjs`（15 项）。
+- **导航页功能枝（新）**：`#tree` 之前新增一张「中心 Agent + 六条枝」的 SVG 图（BUILD / FILES / VERIFY / READ / SHARE / CONTROL），枝条进视口时逐条描出、之后有小光点沿路径循环；悬停或键盘聚焦一条枝时其余整体压暗并在下方提示该枝做什么，点击滚动到对应能力卡并短暂描边。窄屏（≤860px）自动换成同数据的按钮列表。动效全部走类名 + SMIL，符合落地页 `style-src 'self'`。
+- **品牌自语（新）**：「不替你决定方向，只让每一步都有据可查。」+ 天枢取名来由一段小字，放在流程与边界之间；衬线大字、居中、陶土色细线作注脚。
+- **打字机**：新增 `[data-type]` 通用打字（进视口才打、`prefers-reduced-motion` 直接出全文、收尾还原原始 `<br>` 结构），用在首屏眉标、功能枝标题与副标、品牌自语；caret 用伪元素，不写内联样式。
+- **FAQ 收起太快见字**：收起时正文 opacity 用 100ms 立刻淡出（高度动画同时 190ms 收），展开时正文延迟 50ms 淡入——不再出现「框已经收起、字还悬在半空」。
+- **演示卡片**：写入改成**逐个文件**（先改实现、收起，再补测试），预览基线取空串，流式期间只增不减，写完再切回真实内容，彻底修掉「写着写着丢几行」和两个窗口并行推进；输入框与对话页同一套度量（13.5px / 22px 行高 / 24px 圆角），多行时切 `is-multiline`（文本占满一行、附件与发送换到下一行）；折行标签走演示脚本的中英词条。
+- 全量回归 **1695 项 / 94 文件 / 0 失败**。
+
 ## 2026-11-08 四批：顶栏不换行进菜单、跨页改为渐隐淡入、导航页对标 Claude 重做
 
 - **顶栏决不换行**：导航页顶栏改成 `flex-wrap: nowrap` 的三段式（品牌 / 居中导航 / 动作区），新增 `js/home-nav.js`：用实测宽度判断放不放得下（不是写死断点 —— 中英日文的链接宽度差很多），放不下就收起行内链接、亮出菜单按钮，折叠时「外观」自动进面板把宽度让给主行动按钮。菜单面板贴右上角**平滑弹入**（透明度 + 缩放 + 位移动画 `navMenuIn`，关闭时反向 `navMenuOut`），支持 Esc / 点外部 / 点链接收起，`aria-expanded` 与 `aria-label` 同步；落地页 CSP 是 `style-src 'self'`，所有动效开关走类名而不是 style 属性。实测 1440→320 九个宽度：顶栏高度恒为 61–64px（单行），CTA 右边界始终在视口内。
 - **跨页切换改为渐隐入背景色再淡入**：撤掉原来的斜向扫场（`fx-wipe-cover/reveal` + 边缘光），改为整屏纯背景色的 opacity 过渡（离开 170ms / 入场 240ms）+ 入场时正文轻轻上浮 6px 淡入；遮罩颜色直接取 `var(--bg)`，所以浅色淡到纸色、深色淡到墨色，不再有白闪/黑闪。`js/page-fx.js` 的时间常量与注释同步，`tests/page-fx.test.mjs` 改为断言新关键帧并断言旧扫场已删除。
 - **导航页对标 Claude 产品页重做版式**（只借方法与节奏，不复制对方文案与图形）：暖纸底 + 大字衬线标题居中 + 胶囊主按钮 + 副按钮；演示卡落到标题下方的展示台（660×480、22px 圆角、柔和投影 + 暖色光晕），下方 01/02/03 三栏要点；章节改为「编号眉标 + 居中标题 + 大留白」节奏；能力卡与 FAQ 换成柔和圆角面板；流程改三栏；强调色从荧光绿/紫罗兰换成低饱和陶土色（下划线、序号、焦点、星轨弧），页面环境光也从紫改暖。
+- **演示卡节奏**：首页演示的逐字输入从 48–84ms/字降到 28–52ms/字、首帧等待 700→420ms，第一条消息从 ~10s 提前到 ~4.5s（首屏不再是一张空白卡片）；`demoCharacterDelay` 的两条既有断言仍成立。
+- **品牌字**：`DUBHE<i>AGENT</i>` 的斜体段补 `.34em` 左间距，不再连成 DUBHEAGENT。
 - **顺带**：顶栏 CTA 措辞统一、窄屏 430px 以下收一档字号内距保证同行；`js/ui-language.js` 语言切换后广播 `dubhe:language` 让顶栏重新判定宽度；`ui-strings` 补 `打开菜单 / 关闭菜单`（i18n 缺口不增长）。
 - **新增 `DESKTOP_CONSOLE_ASSESSMENT.md`**：桌面控制台适配的工程量与回报评估（只做判断，不改代码）。
 - 全量回归 **1680 项 / 93 文件 / 0 失败**。

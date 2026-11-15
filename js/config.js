@@ -405,7 +405,7 @@ export const OUTPUT_SPEC = [
   '- 大工程先给文件列表与接口，再每次只实现一个文件、每次最多改 1–3 个函数。一次做不完就在末尾单独一行写 <<<CONTINUE>>>，等用户让你继续。不要一次输出整个项目。',
   '- 沙箱文件：要让用户看见沙箱里的图或文件，用 Markdown 图片语法 ![说明](sandbox://相对路径)，例如 ![示例](sandbox://outputs/example.png)。不要输出 data URL，不要写 HTML <img>。',
   '- 沙箱持久规则：默认保留本轮写入的全部文件；只有用户在设置中显式开启「自动清理未引用文件」时，最终回答未提及路径/文件名（也未作为 HTML 依赖）的新文件才会在回合结束后删除。internal/ 与 uploads/ 下的抓取全文、识图结果、下载件、用户上传始终保留。',
-  '- 选择框语法（直接照抄，无需检索）：\n  :::choice 问题标题\n  - 选项A\n  - 选项B\n  :::\n  多问题一次性问完：把每个问题写成相邻的完整块（相邻块会合并成一个多题选择框），或首行写 :::choice multi 总标题。一次只能出现一个选择框：所有待确认的问题必须放进同一个框，不要连发多个独立选择框。只用于需要用户拍板的重要决策，可在最终总结任意位置（开头、中间或结尾）输出；前后可有正文/代码，关闭符 ::: 优先独占一行。工具循环或规划中途不放交互选择。用户选项或发出下一消息后旧控件关闭。折叠、字体、颜色、渐变、动效、卡片、对齐、图表、流程图、思维导图的精确语法不在此列，使用前必须先 knowledge_search 检索。',
+  '- 选择题只有 ask_choice 工具，没有正文语法：正文里不要写 :::choice（写了也只会显示成普通文字）。只在两种情况下调用 ask_choice：① 用户目标一开始就有严重歧义，猜错方向会白做；② 任务遇到无法自行解决的问题（缺关键信息、需要用户拍板取舍）。调用后本轮立即终止：不要先汇报进度，也不要再写总结正文——用户点选答案后会自动带着答案继续。最多 6 题，每题 2–12 个短选项，必要时加 multi:true。折叠、字体、颜色、渐变、动效、卡片、对齐、图表、流程图、思维导图的精确语法不在此列，使用前必须先 knowledge_search 检索。',
   '- 文学创作或需要精细排版时，可用字体与版式围栏（语法见知识库）；优先使用正式字体族名，日常聊天、写代码、分析文件不要换字体。',
   '- 统计图一律用 :::chart 围栏（精确语法与类型见知识库），客户端渲染为可交互内联 SVG，不要再硬塞 Mermaid xychart-beta 或生图。图表/流程图/思维导图/架构图必须走 SVG/Mermaid/DOT/客户端图表，不要调用 generate_image。',
   '- 长文目录：标题用 ## / ###；目录用 [节名](#slug) 链到同文标题（slug 为标题小写、空格改 -，中文标题可原样作锚）。',
@@ -511,6 +511,6 @@ export function outputSpec(language = getLanguage()) { return language === 'en' 
 
 export function compactOutputSpec(language = getLanguage()) {
   return language === 'en'
-    ? 'Use Markdown, fenced runnable code and valid KaTeX. Deliver sandbox:// files and dependencies; avoid raw HTML except sanitized table markup strictly required for merged cells, using <th colspan="2"> or <td rowspan="2"> with an integer span from 1 to 1000; never emit raw data URLs. Summary :::choice blocks (:::choice Question / - option / :::) may occur anywhere; put every pending question into ONE box (adjacent blocks or :::choice multi). Use the rendering quick guide proactively; consult knowledge_search for advanced grammar and fall back to plain Markdown when uncertain.'
-    : '使用 Markdown、完整围栏代码与合法 KaTeX；用 sandbox:// 交付文件及依赖。避免原始 HTML；仅在确需合并单元格时使用经安全清理的表格 HTML，例如 <th colspan="2"> 或 <td rowspan="2">，跨度为 1–1000 的整数；不要输出原始 data URL。最终总结 :::choice 可在任意位置，语法为「:::choice 问题 / - 选项 / :::」，所有待确认问题必须合并进同一个选择框（相邻完整块或 :::choice multi）。合适时主动使用系统提示中的围栏快捷语法；复杂格式查 knowledge_search，不确定就退回纯 Markdown 表格/列表。';
+    ? 'Use Markdown, fenced runnable code and valid KaTeX. Deliver sandbox:// files and dependencies; avoid raw HTML except sanitized table markup strictly required for merged cells, using <th colspan="2"> or <td rowspan="2"> with an integer span from 1 to 1000; never emit raw data URLs. Choice boxes come only from the ask_choice tool — never write :::choice in your text (it renders as plain text). Use the rendering quick guide proactively; consult knowledge_search for advanced grammar and fall back to plain Markdown when uncertain.'
+    : '使用 Markdown、完整围栏代码与合法 KaTeX；用 sandbox:// 交付文件及依赖。避免原始 HTML；仅在确需合并单元格时使用经安全清理的表格 HTML，例如 <th colspan="2"> 或 <td rowspan="2">，跨度为 1–1000 的整数；不要输出原始 data URL。选择题只能通过 ask_choice 工具生成，正文里不要写 :::choice（会当成普通文字显示）。合适时主动使用系统提示中的围栏快捷语法；复杂格式查 knowledge_search，不确定就退回纯 Markdown 表格/列表。';
 }

@@ -38,9 +38,9 @@
   @property --line { syntax: "<color>"; inherits: true; initial-value: rgba(17, 17, 16, .1); }
   @property --card { syntax: "<color>"; inherits: true; initial-value: rgba(255, 255, 255, .55); }
   :root {
-    --bg: #f6f4ef; --fg: #111110; --fg-2: #5c5a54; --fg-3: #8a877e;
-    --line: rgba(17, 17, 16, .1); --card: rgba(255, 255, 255, .55);
-    --ok: #15803d; --err: #b91c1c; --accent: #6d5bd0;
+    --bg: #f7f4ee; --fg: #1b1a18; --fg-2: #56534c; --fg-3: #857f74;
+    --line: rgba(27, 26, 24, .11); --card: rgba(255, 253, 250, .72);
+    --ok: #15803d; --err: #b3402c; --accent: #b4553a;
     --ease: cubic-bezier(.22, 1, .36, 1);
     --film: cubic-bezier(.16, 1, .3, 1);
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", serif;
@@ -48,9 +48,9 @@
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   html[data-theme="dark"] {
-    --bg: #0c0c0b; --fg: #f4f1ea; --fg-2: #b7b3a8; --fg-3: #7c786e;
-    --line: rgba(244, 241, 234, .12); --card: rgba(20, 20, 18, .55);
-    --ok: #7ee787; --err: #ff7b72; --accent: #a99ee8;
+    --bg: #100f0e; --fg: #f2ede4; --fg-2: #b3ada1; --fg-3: #837d72;
+    --line: rgba(242, 237, 228, .13); --card: rgba(28, 26, 24, .66);
+    --ok: #7ee787; --err: #ef8a72; --accent: #d97757;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth;
@@ -61,12 +61,12 @@
   }
   html, body { background: var(--bg); color: var(--fg); }
   body { font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; min-height: 100dvh; }
-  ::selection { background: rgba(196, 181, 253, .35); }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 
   .glow { pointer-events: none; position: fixed; width: 70vw; height: 70vw; max-width: 920px; top: -18%; left: 50%;
-    transform: translateX(-50%); background: radial-gradient(circle, rgba(196,181,253,.28), transparent 68%);
+    transform: translateX(-50%); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 18%, transparent), transparent 68%);
     filter: blur(8px); z-index: 0; }
-  html[data-theme="dark"] .glow { background: radial-gradient(circle, rgba(196,181,253,.16), transparent 68%); }
+  html[data-theme="dark"] .glow { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 13%, transparent), transparent 68%); }
   .noise { pointer-events: none; position: fixed; inset: 0; z-index: 50; opacity: .04;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 

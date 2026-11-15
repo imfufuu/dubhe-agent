@@ -3,7 +3,8 @@
 // CNY 价目表按 2026-10-23 中间价归一为内部 USD；促销价、账户折扣和实际区域账单不计入。
 // 分层价格在 contextTier 中显式建模；DeepSeek 当前 off-peak 值为预估基准，peak 时段会更高。
 // 独立模块：不修改 config.js / api.js 的既有导出列表，避免 Pages 混版缓存下 ESM link 失败。
-import { getLanguage, text as localeText } from './locale.js';
+import { getLanguage, uiText as localeText } from './locale.js';
+import { t } from './i18n.js?v=2026.10.25.1';
 import { isOfflineModelId } from './offline-model-config.js';
 import {
   TEAMOROUTER_GATEWAY_ID, TEAMOROUTER_TEXT_PRICING, TEAMOROUTER_FAST_PRICING,
@@ -641,12 +642,15 @@ export function turnCostTitle(s) {
 
 /** 本轮费用明细行（消息 meta 悬浮提示用） */
 export function turnCostTipParts(s) {
-  const parts = [`${isTeamoRouterGateway(s.gatewayId) ? 'TeamoRouter 折后' : '官方定价'}预估：${s.formatted}`];
-  if (s.visionUsd > 0) parts.push(`含识图模型：${formatCcy(s.visionUsd)}`);
-  if (s.avUsd > 0) parts.push(`含音视频分析：${formatCcy(s.avUsd)}`);
-  if (s.imageUsd > 0) parts.push(`含生图模型：${formatCcy(s.imageUsd)}`);
-  if (s.videoGenUsd > 0) parts.push(`含视频生成：${formatCcy(s.videoGenUsd)}`);
-  if (s.subagentUsd > 0) parts.push(`含子智能体：${formatCcy(s.subagentUsd)}`);
+  const router = isTeamoRouterGateway(s.gatewayId);
+  const parts = [router
+    ? localeText(`TeamoRouter 折后预估：${s.formatted}`, `TeamoRouter discounted estimate: ${s.formatted}`)
+    : localeText(`官方定价预估：${s.formatted}`, `Official list-price estimate: ${s.formatted}`)];
+  if (s.visionUsd > 0) parts.push(localeText(`含识图模型：${formatCcy(s.visionUsd)}`, `incl. vision model: ${formatCcy(s.visionUsd)}`));
+  if (s.avUsd > 0) parts.push(localeText(`含音视频分析：${formatCcy(s.avUsd)}`, `incl. audio/video analysis: ${formatCcy(s.avUsd)}`));
+  if (s.imageUsd > 0) parts.push(localeText(`含生图模型：${formatCcy(s.imageUsd)}`, `incl. image model: ${formatCcy(s.imageUsd)}`));
+  if (s.videoGenUsd > 0) parts.push(localeText(`含视频生成：${formatCcy(s.videoGenUsd)}`, `incl. video generation: ${formatCcy(s.videoGenUsd)}`));
+  if (s.subagentUsd > 0) parts.push(localeText(`含子智能体：${formatCcy(s.subagentUsd)}`, `incl. sub-agents: ${formatCcy(s.subagentUsd)}`));
   return parts;
 }
 
@@ -919,43 +923,43 @@ export function summarizeTurnCost(arg1, opts = {}) {
 
   const trTurn = isTeamoRouterGateway(turnGatewayId);
   const extraTags = [];
-  if (visionItems.length) extraTags.push(`识图 ${formatCcy(visionCostUsd)}`);
-  if (avItems.length) extraTags.push(`音视频分析 ${formatCcy(avCostUsd)}`);
-  if (imageItems.length) extraTags.push(`生图 ${formatCcy(imageCostUsd)}`);
-  if (videoGenItems.length) extraTags.push(`视频生成 ${formatCcy(videoGenCostUsd)}`);
+  if (visionItems.length) extraTags.push(`${t('识图')} ${formatCcy(visionCostUsd)}`);
+  if (avItems.length) extraTags.push(`${t('音视频分析')} ${formatCcy(avCostUsd)}`);
+  if (imageItems.length) extraTags.push(`${t('生图')} ${formatCcy(imageCostUsd)}`);
+  if (videoGenItems.length) extraTags.push(`${t('视频生成')} ${formatCcy(videoGenCostUsd)}`);
   const badgeText = turnGatewayId === 'cloudflare' ? localeText('Workers AI · 不计价（账单以 Cloudflare 为准）', 'Workers AI · unpriced (billing follows Cloudflare)') : extraTags.length
     ? `≈ ${formatCcy(totalCostUsd)}（${extraTags.join(' + ')}）`
     : `≈ ${formatCcy(totalCostUsd)}`;
 
   const tooltipLines = [trTurn
-    ? `本轮 TeamoRouter 折后预估总价：${formatCcy(totalCostUsd)}`
-    : `本轮官方预估总价：${formatCcy(totalCostUsd)}`];
+    ? t('本轮 TeamoRouter 折后预估总价：{v}', { v: formatCcy(totalCostUsd) })
+    : t('本轮官方预估总价：{v}', { v: formatCcy(totalCostUsd) })];
   if (turnGatewayId === 'cloudflare') tooltipLines[0] = localeText('Workers AI 不计价；本地美元合计不代表实际账单或免费额度，以 Cloudflare 控制台为准。', 'Workers AI is unpriced; the local USD total is neither the bill nor free-tier usage — check the Cloudflare console.');
   else if (incomplete) tooltipLines.push(localeText('部分用量或费用未完整回传，以上费用不完整；以网关账单为准。', 'Some usage or cost was not fully reported, so this total is incomplete; rely on the gateway bill.'));
   if (hasChatUsage && turnGatewayId !== 'cloudflare') {
     const mName = [...chatModels].join(', ') || defaultModel;
     const p = estimateChatCost(mName, { input: inputTokens, output: outputTokens }, { fastMode });
-    tooltipLines.push(`· 对话模型（${mName}）：${formatCcy(chatCostUsd + subagentCostUsd)}（↑${inputTokens} ↓${outputTokens} tok${p ? ` · ${p.rateLabel}` : ''}）`);
+    tooltipLines.push(`· ${t('对话模型')}（${mName}）：${formatCcy(chatCostUsd + subagentCostUsd)}（↑${inputTokens} ↓${outputTokens} tok${p ? ` · ${p.rateLabel}` : ''}）`);
   }
   if (visionItems.length && turnGatewayId !== 'cloudflare') {
     const imgs = visionItems.reduce((s, x) => s + (Number(x.imageCount) || 1), 0);
     const vModels = [...new Set(visionItems.map((x) => x.model || VISION_MODEL_ID))].join(' / ');
-    tooltipLines.push(`· 识图/视频/音频模型（${vModels}）：${formatCcy(visionCostUsd)}（共 ${imgs} 项 · ${visionItems[0].rateLabel || rateEstimateLabel('vision', 0.44, 1.32)}）`);
+    tooltipLines.push(`· ${t('识图/视频/音频模型')}（${vModels}）：${formatCcy(visionCostUsd)}（${t('共 {n} 项', { n: imgs })} · ${visionItems[0].rateLabel || rateEstimateLabel('vision', 0.44, 1.32)}）`);
   }
   if (avItems.length) {
     const avModels = [...new Set(avItems.map((x) => x.model || VISION_MODEL_ID))].join(' / ');
-    tooltipLines.push(`· 音视频分析模型（${avModels}）：${formatCcy(avCostUsd)}（共 ${avItems.length} 项 · ${avItems[0].rateLabel || ''}）`);
+    tooltipLines.push(`· ${t('音视频分析模型')}（${avModels}）：${formatCcy(avCostUsd)}（${t('共 {n} 项', { n: avItems.length })} · ${avItems[0].rateLabel || ''}）`);
   }
   if (imageItems.length && turnGatewayId !== 'cloudflare') {
     const imgs = imageItems.reduce((s, x) => s + (Number(x.count) || 1), 0);
     const imgModel = imageItems[0].model || defaultImageModel;
-    tooltipLines.push(`· 生图模型（${imgModel}）：${formatCcy(imageCostUsd)}（共 ${imgs} 张 · ${imageItems[0].rateLabel || ''}）`);
+    tooltipLines.push(`· ${t('生图模型')}（${imgModel}）：${formatCcy(imageCostUsd)}（${t('共 {n} 张', { n: imgs })} · ${imageItems[0].rateLabel || ''}）`);
   }
   if (videoGenItems.length) {
     const vModels = [...new Set(videoGenItems.map((x) => x.model))].join(' / ');
     const anyEstimated = videoGenItems.some((x) => x.estimated);
     const anyUnpriced = videoGenItems.some((x) => x.unpriced);
-    tooltipLines.push(`· 视频生成模型（${vModels}）：${formatCcy(videoGenCostUsd)}（共 ${videoGenItems.length} 条 · ${trTurn ? 'POST /v1/videos/quote 实时报价' : '官方报价'}${anyEstimated ? ' · 预估' : ''}${anyUnpriced ? ' · 部分未取得报价' : ''}）`);
+    tooltipLines.push(`· ${t('视频生成模型')}（${vModels}）：${formatCcy(videoGenCostUsd)}（${t('共 {n} 条', { n: videoGenItems.length })} · ${trTurn ? 'POST /v1/videos/quote' : t('官方报价')}${anyEstimated ? ` · ${t('预估')}` : ''}${anyUnpriced ? ` · ${t('部分未取得报价')}` : ''}）`);
   }
 
   return {

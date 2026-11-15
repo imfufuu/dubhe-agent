@@ -181,7 +181,7 @@ RMSE = 0.5831
 <section class="hero" id="hero">
   <div class="hero-grid-mark mono" aria-hidden="true"><span>00</span><span>01</span><span>02</span><span>03</span></div>
   <div class="hero-copy">
-    <p class="kicker">BROWSER AGENT · YOUR KEY · YOUR FILES</p><h1>明确目标，<br><em>逐步实现。</em></h1><p class="lede">在浏览器里写代码、修改文件、执行验证，再把结果带走。使用自己的 TeamoRouter Key；会话和工作区保存在本机。</p>
+    <p class="kicker" data-type>BROWSER AGENT · YOUR KEY · YOUR FILES</p><h1>明确目标，<br><em>逐步实现。</em></h1><p class="lede">在浏览器里写代码、修改文件、执行验证，再把结果带走。使用自己的 TeamoRouter Key；会话和工作区保存在本机。</p>
     <div class="hero-actions"><a class="cta" href="./app.html">打开工作台</a><button class="hero-film nav-link" type="button" data-play-film>播放介绍片</button></div>
   </div>
   <div class="hero-run">
@@ -194,18 +194,81 @@ RMSE = 0.5831
     <div class="proof-line"><span>03</span><div><b>交付可保存、可分享</b><p>单文件或 ZIP 下载，多选长图与离线交互 HTML。</p></div></div>
   </div>
 </section>
+<section class="section tree-section" id="tree">
+<div class="section-head"><p class="kicker"><span class="kicker-no">00</span>FEATURE MAP</p><h2 data-type>功能是一棵树，不是一串菜单。</h2><p class="sub" data-type>中心是 Agent，六条枝各自通向能落地的东西。悬停看枝，点开跳到对应说明。</p></div>
+<div class="tree-map-wrap">
+<svg class="tree-map" viewBox="0 0 960 500" role="group" aria-label="Dubhe Agent 功能枝示意图">
+  <defs><radialGradient id="hubGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".16"/><stop offset="70%" stop-color="var(--accent)" stop-opacity=".04"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
+  <circle class="hub-glow" cx="480" cy="250" r="150" fill="url(#hubGlow)"/>
+  <g class="branch-group" data-branch="build" tabindex="0" role="button" aria-label="执行与修补">
+      <path id="br-build" class="branch" d="M412,196 C330,150 300,110 278,96"/>
+      <circle class="spark" r="3" aria-hidden="true"><animateMotion dur="5.2s" begin="0.0s" repeatCount="indefinite"><mpath href="#br-build"/></animateMotion></circle>
+      <g class="tnode"><rect x="76" y="65" width="204" height="62" rx="15"/><text class="tno" x="96" y="90">01 / BUILD</text><text class="tname" x="96" y="112">执行与修补</text></g>
+    </g>
+    <g class="branch-group" data-branch="files" tabindex="0" role="button" aria-label="工作区与文件">
+      <path id="br-files" class="branch" d="M388,250 C320,250 260,250 230,250"/>
+      <circle class="spark" r="3" aria-hidden="true"><animateMotion dur="5.2s" begin="0.7s" repeatCount="indefinite"><mpath href="#br-files"/></animateMotion></circle>
+      <g class="tnode"><rect x="28" y="219" width="204" height="62" rx="15"/><text class="tno" x="48" y="244">02 / FILES</text><text class="tname" x="48" y="266">工作区与文件</text></g>
+    </g>
+    <g class="branch-group" data-branch="verify" tabindex="0" role="button" aria-label="真实浏览器验证">
+      <path id="br-verify" class="branch" d="M412,304 C330,350 300,390 278,404"/>
+      <circle class="spark" r="3" aria-hidden="true"><animateMotion dur="5.2s" begin="1.4s" repeatCount="indefinite"><mpath href="#br-verify"/></animateMotion></circle>
+      <g class="tnode"><rect x="76" y="373" width="204" height="62" rx="15"/><text class="tno" x="96" y="398">03 / VERIFY</text><text class="tname" x="96" y="420">真实浏览器验证</text></g>
+    </g>
+    <g class="branch-group" data-branch="read" tabindex="0" role="button" aria-label="图片·视频·文档">
+      <path id="br-read" class="branch" d="M548,196 C630,150 660,110 682,96"/>
+      <circle class="spark" r="3" aria-hidden="true"><animateMotion dur="5.2s" begin="0.35s" repeatCount="indefinite"><mpath href="#br-read"/></animateMotion></circle>
+      <g class="tnode"><rect x="684" y="65" width="204" height="62" rx="15"/><text class="tno" x="704" y="90">04 / READ</text><text class="tname" x="704" y="112">图片·视频·文档</text></g>
+    </g>
+    <g class="branch-group" data-branch="share" tabindex="0" role="button" aria-label="选中再分享">
+      <path id="br-share" class="branch" d="M572,250 C640,250 700,250 730,250"/>
+      <circle class="spark" r="3" aria-hidden="true"><animateMotion dur="5.2s" begin="1.05s" repeatCount="indefinite"><mpath href="#br-share"/></animateMotion></circle>
+      <g class="tnode"><rect x="732" y="219" width="204" height="62" rx="15"/><text class="tno" x="752" y="244">05 / SHARE</text><text class="tname" x="752" y="266">选中再分享</text></g>
+    </g>
+    <g class="branch-group" data-branch="control" tabindex="0" role="button" aria-label="语言与输入">
+      <path id="br-control" class="branch" d="M548,304 C630,350 660,390 682,404"/>
+      <circle class="spark" r="3" aria-hidden="true"><animateMotion dur="5.2s" begin="1.75s" repeatCount="indefinite"><mpath href="#br-control"/></animateMotion></circle>
+      <g class="tnode"><rect x="684" y="373" width="204" height="62" rx="15"/><text class="tno" x="704" y="398">06 / CONTROL</text><text class="tname" x="704" y="420">语言与输入</text></g>
+    </g>
+  <g class="hub" aria-hidden="true">
+    <circle class="hub-ring hub-ring-outer" cx="480" cy="250" r="118"/>
+    <circle class="hub-ring hub-ring-dash" cx="480" cy="250" r="104"/>
+    <circle class="hub-core" cx="480" cy="250" r="86"/>
+    <g class="hub-mark" transform="translate(480 214) scale(1.55) translate(-16 -16)" fill="none" stroke-linecap="round"><circle cx="16" cy="16" r="13" stroke="var(--accent)" stroke-opacity="0.22" stroke-width="1.3"/><path d="M22.128 21.142 A8.000 8.000 0 0 1 9.872 21.142" stroke="var(--accent)" stroke-opacity="0.7" stroke-width="2.1"/><path d="M8.482 18.736 A8.000 8.000 0 0 1 14.611 8.122" stroke="var(--accent)" stroke-opacity="0.7" stroke-width="2.1"/><path d="M17.389 8.122 A8.000 8.000 0 0 1 23.518 18.736" stroke="var(--accent)" stroke-opacity="0.7" stroke-width="2.1"/><circle cx="16" cy="16" r="2.7" fill="var(--accent)" stroke="none"/><circle cx="16" cy="24" r="1.8" fill="var(--accent)" stroke="none"/><circle cx="9.072" cy="12" r="1.8" fill="var(--accent)" stroke="none"/><circle cx="22.928" cy="12" r="1.8" fill="var(--accent)" stroke="none"/></g>
+    <text class="hub-name" x="480" y="272">Dubhe Agent</text>
+    <text class="hub-note" x="480" y="292">六条功能枝</text>
+  </g>
+</svg>
+<ul class="tree-list">
+  <li><button type="button" class="tree-item" data-branch="build"><span class="mono">01 / BUILD</span><b>执行与修补</b></button></li>
+  <li><button type="button" class="tree-item" data-branch="files"><span class="mono">02 / FILES</span><b>工作区与文件</b></button></li>
+  <li><button type="button" class="tree-item" data-branch="verify"><span class="mono">03 / VERIFY</span><b>真实浏览器验证</b></button></li>
+  <li><button type="button" class="tree-item" data-branch="read"><span class="mono">04 / READ</span><b>图片·视频·文档</b></button></li>
+  <li><button type="button" class="tree-item" data-branch="share"><span class="mono">05 / SHARE</span><b>选中再分享</b></button></li>
+  <li><button type="button" class="tree-item" data-branch="control"><span class="mono">06 / CONTROL</span><b>语言与输入</b></button></li>
+</ul>
+</div>
+<p class="tree-hint mono" id="tree-caption" aria-live="polite">HOVER / CLICK A BRANCH · 6 BRANCHES</p>
+</section>
 <section class="section" id="capabilities"><div class="section-head"><p class="kicker"><span class="kicker-no">01</span>CAPABILITIES</p><h2>从任务到产物，功能在同一处。</h2><p class="sub">只列能实际调用的能力；是否可用，由当前环境与工具表决定。</p></div>
 <div class="cap-grid">
-<article class="card"><span class="feature-no">01 / BUILD</span><h3>执行与修补</h3><p>浏览器 JS / Pyodide / C++ 可单独关闭。C++ 默认远程（源码发送至 godbolt.org），可切换为本地 WASM 编译、源码不离开本机；长命令保留源码，小错误局部替换后按路径重跑，不再把全文抄一遍。</p></article>
-<article class="card"><span class="feature-no">02 / FILES</span><h3>工作区与文件</h3><p>读取、全文写入预览、追加、替换、搜索与差分。差分得到的补丁可严格应用回文件：任一上下文不一致则整份补丁拒绝，文件保持不变。会话工作区最高120MB，可下载单文件或整包ZIP。</p></article>
-<article class="card"><span class="feature-no">03 / VERIFY</span><h3>生成项目，实际检查</h3><p>安装本地伴侣后，用真实Chromium调试Agent创建的静态页面：检查、点击、输入、重载与截图。无需浏览器的静态检查（dom_inspect）可直接查看标题层级、图片alt、链接与表单标签。Pages本身不提供原生浏览器。</p></article>
-<article class="card"><span class="feature-no">04 / READ</span><h3>图片、视频、文档与图表</h3><p>专用工具识图、分析视频和PDF；图片生成与编辑经网关调用，结果保存到工作区。CSV 的标签列与数值列可直接渲染为 SVG 柱状图或折线图。对话模型不假装看见附件。</p></article>
-<article class="card"><span class="feature-no">05 / SHARE</span><h3>选中再分享</h3><p>多选消息，导出长图或同风格的单页HTML。工具与思考细节可选，离线页面保留折叠、复制和图表操作。</p></article>
-<article class="card"><span class="feature-no">06 / CONTROL</span><h3>语言、输入与反馈</h3><p>中英文界面、原生语音输入、超过60秒后台完成通知，以及可选的最新答复赞踩。硬件与权限决定按钮可用性。</p></article>
+<article class="card" data-branch="build"><span class="feature-no">01 / BUILD</span><h3>执行与修补</h3><p>浏览器 JS / Pyodide / C++ 可单独关闭。C++ 默认远程（源码发送至 godbolt.org），可切换为本地 WASM 编译、源码不离开本机；长命令保留源码，小错误局部替换后按路径重跑，不再把全文抄一遍。</p></article>
+<article class="card" data-branch="files"><span class="feature-no">02 / FILES</span><h3>工作区与文件</h3><p>读取、全文写入预览、追加、替换、搜索与差分。差分得到的补丁可严格应用回文件：任一上下文不一致则整份补丁拒绝，文件保持不变。会话工作区最高120MB，可下载单文件或整包ZIP。</p></article>
+<article class="card" data-branch="verify"><span class="feature-no">03 / VERIFY</span><h3>生成项目，实际检查</h3><p>安装本地伴侣后，用真实Chromium调试Agent创建的静态页面：检查、点击、输入、重载与截图。无需浏览器的静态检查（dom_inspect）可直接查看标题层级、图片alt、链接与表单标签。Pages本身不提供原生浏览器。</p></article>
+<article class="card" data-branch="read"><span class="feature-no">04 / READ</span><h3>图片、视频、文档与图表</h3><p>专用工具识图、分析视频和PDF；图片生成与编辑经网关调用，结果保存到工作区。CSV 的标签列与数值列可直接渲染为 SVG 柱状图或折线图。对话模型不假装看见附件。</p></article>
+<article class="card" data-branch="share"><span class="feature-no">05 / SHARE</span><h3>选中再分享</h3><p>多选消息，导出长图或同风格的单页HTML。工具与思考细节可选，离线页面保留折叠、复制和图表操作。</p></article>
+<article class="card" data-branch="control"><span class="feature-no">06 / CONTROL</span><h3>语言、输入与反馈</h3><p>中英文界面、原生语音输入、超过60秒后台完成通知，以及可选的最新答复赞踩。硬件与权限决定按钮可用性。</p></article>
 </div>
 <div class="cap-notes"><div><b>思考按任务调节</b><p>Off至Ultra七档，Max/Ultra可委派；深度不等于有可见思考正文。</p></div><div><b>常用处理留在本地</b><p>文本、CSV、日期、JSON、哈希、正则与图表使用本地工具，详细规则按需查项目知识库。</p></div></div>
 </section>
 <section class="section" id="flow"><div class="section-head"><p class="kicker"><span class="kicker-no">02</span>WORKFLOW</p><h2>过程可看见，结果可核对。</h2></div><ol class="steps"><li><span class="step-no">01</span><h3>说明目标</h3><p>写下任务、约束与交付格式，必要时添加文件。Agent先在正文给方向和行动计划。</p></li><li><span class="step-no">02</span><h3>分步执行</h3><p>独立任务并行，前端按发起顺序展示。命令、读写与控制台增量输出，不提前执行半截参数。</p></li><li><span class="step-no">03</span><h3>验证与交付</h3><p>核验可用测试、文件和实际输出；失败说明原因，小错只改必要片段。工作区拿走文件，消息按需分享。</p></li></ol></section>
+<section class="section quote-band" id="principle-quote">
+  <blockquote class="brand-quote">
+    <p data-type>不替你决定方向，<br>只让每一步都有据可查。</p>
+    <footer><span class="q-rule" aria-hidden="true"></span><cite>DUBHE AGENT · 设计原则 01</cite></footer>
+  </blockquote>
+  <p class="quote-note">Dubhe 取自北斗天枢：自己不走路，只负责指北。工具也一样——方向由你给，过程要能回看。</p>
+</section>
 <section class="section" id="principles"><div class="section-head"><p class="kicker"><span class="kicker-no">03</span>BOUNDARIES</p><h2>能力边界，不藏在小字里。</h2><p class="sub">本地、网关和伴侣各自承担什么，提前说清楚。</p></div><ul class="honesty"><li><b>自己的Key，直接到网关</b><span>不提供作者账号数据库。模型请求和相关附件会送往所选服务；密钥只保存在浏览器，不要在共享设备上保存。</span></li><li><b>服务与硬件不是必然存在</b><span>联网须中继实际声明能力；真实Git/Chromium须本地伴侣。麦克风、摄像头与通知依赖设备和权限；关闭标签或系统暂停页面不保证继续执行。</span></li><li><b>安全检查是辅助</b><span>本地审核默认开启，可在确认风险与责任后关闭；上游政策不变。不要放敏感凭据或唯一副本，重要内容自行备份与核验。</span></li></ul>
 <div class="faq"><details><summary>需要安装客户端吗？</summary><p>基本对话、文件和本地工具直接在网页使用。只有真实本地Git、项目Chromium等能力需要自行启动伴侣。</p></details><details><summary>分享是否上传到服务器？</summary><p>不会创建公开托管链接。导出在本机完成，文件仅包含选中内容；分享前仍须检查正文和附件是否含隐私信息。</p></details><details><summary>无法使用语音或通知怎么办？</summary><p>不支持或无硬件时相应控件隐藏或禁用。通知需主动授权，iOS还需主屏幕应用等系统支持；不会偷偷替换成外部服务。</p></details></div>
 </section>

@@ -11,6 +11,9 @@ import { DEFAULT_GATEWAY_ID, getGateway, defaultVisionModelForGateway } from './
 import { BLOCKING_TEXT, policyTextHeuristic } from './local-text-policy.js';
 export { policyTextHeuristic } from './local-text-policy.js';
 
+import { planRedactions } from './media-redaction.js';
+import { canRedactVideo, videoFrameTimes, peakConfidence, VIDEO_REDACT_PEAK_SCORE } from './video-redaction.js';
+
 export const IMAGE_MODERATION_MODEL = 'local:nudenet-320n+nsfwjs-inception-v3';
 export const REMOTE_IMAGE_REVIEW_MODEL = 'gemini-3.5-flash-lite';   // 灰区图远程复核（便宜、快；只在本地拿不准时调用）
 export const REMOTE_IMAGE_REVIEW_MAX_PER_TURN = 3;                  // 每轮最多复核几张（视频抽帧也算），控成本
@@ -98,6 +101,7 @@ let semanticReady;
 let semanticVectorsReady;
 let nsfwReady;
 let nudityReady;
+let nudityEp = '';   // 实际用上的执行后端（wasm / webgpu），进审核日志
 
 // tfjs 多拷贝注册（nsfwjs/toxicity 内置各自的 tf）会刷几百条
 // "The kernel 'X' ... is already registered" / "Platform ... already been set" 噪音警告，
@@ -384,6 +388,38 @@ const NUDENET_LABELS = [
 ];
 const NUDENET_BLOCK = new Set(['BUTTOCKS_EXPOSED', 'FEMALE_BREAST_EXPOSED', 'FEMALE_GENITALIA_EXPOSED', 'MALE_GENITALIA_EXPOSED', 'ANUS_EXPOSED']);
 
+/**
+ * 执行后端选择（2026-11 调研结论，代码即文档）：
+ *   · ORT Web 1.30 的 WebGPU 后端属于 JSEP 构建，必须同时有 `ort-wasm-simd-threaded.jsep.mjs`
+ *     与 `.jsep.wasm`（约 28MB）。这两个文件默认**不随仓库发布**（体积是审核模型的 7 倍），
+ *     需要时用 `node tools/fetch-gpu-runtime.mjs` 取回本地。
+ *   · 三者（navigator.gpu + 可拿到的 adapter + jsep 资源可达）都满足才用 ['webgpu','wasm']，
+ *     否则退回纯 wasm；任何探测失败都静默降级，绝不让审核因此不可用。
+ *   · 像素化/视频重编码本身走 canvas 与 MediaRecorder，浏览器在支持的机器上已经是 GPU 合成 +
+ *     硬件编码，不需要我们额外写 WebGL/WebGPU shader。
+ */
+let epProbe = null;
+export async function resolveExecutionProviders({ force = 'auto' } = {}) {
+  if (force === 'off') return { providers: ['wasm'], reason: 'disabled-by-setup' };
+  if (epProbe) return epProbe;
+  epProbe = (async () => {
+    const nav = globalThis.navigator || {};
+    if (!nav.gpu) return { providers: ['wasm'], reason: 'no-webgpu-api' };
+    try {
+      const adapter = await nav.gpu.requestAdapter();
+      if (!adapter) return { providers: ['wasm'], reason: 'no-webgpu-adapter' };
+    } catch (err) {
+      return { providers: ['wasm'], reason: `webgpu-adapter-error:${String(err && err.message || err).slice(0, 60)}` };
+    }
+    try {
+      const res = await fetch(assetUrl('../assets/vendor/ort-wasm-simd-threaded.jsep.mjs'), { method: 'HEAD' });
+      if (!res.ok) return { providers: ['wasm'], reason: 'jsep-asset-missing' };
+    } catch { return { providers: ['wasm'], reason: 'jsep-asset-unreachable' }; }
+    return { providers: ['webgpu', 'wasm'], reason: 'webgpu-ready' };
+  })();
+  return epProbe;
+}
+
 async function nudityDetector() {
   const hooks = testHooks();
   if (hooks.nudityDetector) return hooks.nudityDetector;
@@ -395,12 +431,25 @@ async function nudityDetector() {
     globalThis.ort.env.wasm.numThreads = 1;
     globalThis.ort.env.wasm.wasmPaths = assetUrl('../assets/vendor/');
     const tLoad = performance.now();
-    mlog('nudity:ort-session-create', { note: '开始创建 ORT 会话（含 wasm+onnx 加载）' });
-    const session = await globalThis.ort.InferenceSession.create(assetUrl(NUDENET_MODEL_URL), {
-      executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all',
-    });
-    mlog('nudity:ort-session-ready', { ms: ms(tLoad) });
+    const ep = await resolveExecutionProviders({ force: (hooks.gpuAcceleration) || 'auto' });
+    mlog('nudity:ort-session-create', { note: '开始创建 ORT 会话（含 wasm+onnx 加载）', 执行后端: ep.providers.join('>'), 选择依据: ep.reason });
+    let session;
+    try {
+      session = await globalThis.ort.InferenceSession.create(assetUrl(NUDENET_MODEL_URL), {
+        executionProviders: ep.providers,
+        graphOptimizationLevel: 'all',
+      });
+    } catch (err) {
+      // WebGPU 初始化失败（驱动/显存/资源缺失）→ 退回 wasm，不让审核挂掉
+      if (ep.providers[0] !== 'wasm') {
+        mlog('nudity:ort-session-fallback', { from: ep.providers.join('>'), error: String(err && err.message || err).slice(0, 120) });
+        session = await globalThis.ort.InferenceSession.create(assetUrl(NUDENET_MODEL_URL), {
+          executionProviders: ['wasm'], graphOptimizationLevel: 'all',
+        });
+      } else throw err;
+    }
+    mlog('nudity:ort-session-ready', { ms: ms(tLoad), 执行后端: ep.providers.join('>') });
+    nudityEp = ep.providers[0];
     return { session, inputName: session.inputNames && session.inputNames[0] };
   }).catch((err) => { mlog('nudity:ort-session-fail', { error: String(err && err.message || err).slice(0, 200) }); throw err; });
   return nudityReady;
@@ -955,7 +1004,7 @@ export async function moderateText({ text, attachments = [], apiKey = '', signal
 
 export const VIDEO_MODERATION_FRAMES = 5; // 每段视频均匀抽 5 帧参与审核（与 ui-attachments.captureVideoFrames 一致）
 
-export async function moderateImages({ attachments = [], text = '', signal, apiKey = '', remoteReview = true, gatewayId = DEFAULT_GATEWAY_ID, gatewayBaseUrl = '', model = '' } = {}) {
+export async function moderateImages({ attachments = [], text = '', signal, apiKey = '', remoteReview = true, gatewayId = DEFAULT_GATEWAY_ID, gatewayBaseUrl = '', model = '', redactSensitive = true } = {}) {
   throwIfAborted(signal);
   const tAll = performance.now();
   const reviewModel = gatewayId === DEFAULT_GATEWAY_ID
@@ -974,7 +1023,7 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
   for (const v of videoAtts) {
     const frames = Array.isArray(v.frames) ? v.frames.filter((f) => /^data:image\//.test(String(f || ''))).slice(0, VIDEO_MODERATION_FRAMES) : [];
     if (!frames.length) { videoNoFrames++; continue; }
-    frames.forEach((f, i) => frameImgs.push({ kind: 'image', name: `${v.name || 'video'}#frame${i + 1}`, dataUrl: f, fromVideo: true }));
+    frames.forEach((f, i) => frameImgs.push({ kind: 'image', name: `${v.name || 'video'}#frame${i + 1}`, dataUrl: f, fromVideo: true, frameIndex: i, videoName: v.name || 'video', videoDuration: Number(v.durationSec) || 0, videoFrameCount: frames.length }));
   }
   mlog('images:start', { 本地图片: localImgs.length, 视频: videoAtts.length, 视频抽帧: frameImgs.length, 文本远程图URL: textImageCandidates(text).length });
   let remote = { attachments: [], errors: [] };
@@ -987,6 +1036,11 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
   let nsfwModel = null;
   let imgFail = videoNoFrames > 0; // 任一图片路径失败/超时（或视频没抽到帧）→ degraded：fail-closed，宁可拦截不可放行
   const decisions = [...(remote.errors || [])];
+  // 敏感媒体打码（2026-11）：记录每张图的部位框与「是谁拦的」，回合末再决定
+  // 「打码后放行」还是「照旧拦截」。只有 NudeNet 有框可打的命中才会被改判。
+  const perImage = [];
+  // 视频：命中的抽帧先记账（含部位框与分数），回合末按「峰值置信度」决定打码还是拦截
+  const videoHits = [];
   for (let i = 0; i < imgs.length; i++) {
     const a = imgs[i];
     const tImg = performance.now();
@@ -1011,7 +1065,30 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
         if (!isTimeoutError(err)) console.warn('[Dubhe Agent] 本地 NudeNet 图片审核失败，继续用 NSFWJS', err);
         nudity = { blocked: false, score: 0, categories: [], error: String(err && err.message || err), source: 'local:nudenet-320n' };
       }
-      if (nudity.blocked) { mlog(`image#${i + 1}:nudity-blocked`, { 总耗时: ms(tImg) }); decisions.push(nudity); continue; }
+      if (redactSensitive && Array.isArray(nudity.detections) && nudity.detections.length) {
+        try { nudity.boxed = planRedactions(nudity.detections, imageSize(img)); }
+        catch { nudity.boxed = []; }
+      }
+      if (nudity.blocked) {
+        // 有框可打的部位命中不再直接拦截：先记下来，回合末若没有别的不可打码命中就改判为打码放行
+        if (redactSensitive && a.fromVideo) {
+          const boxes = nudity.boxed || [];
+          videoHits.push({
+            videoName: a.videoName || 'video', frameIndex: Number(a.frameIndex) || 0,
+            durationSec: Number(a.videoDuration) || 0, frameCount: Number(a.videoFrameCount) || 0,
+            boxes, score: Number(nudity.score) || 0,
+          });
+          if (boxes.length) { decisions.push({ ...nudity, blocked: false, redacted: true }); continue; }
+        }
+        if (redactSensitive && !a.fromVideo && (nudity.boxed || []).length) {
+          mlog(`image#${i + 1}:nudity-redact`, { 部位框: nudity.boxed.length });
+          perImage.push({ name: a.name, fromVideo: !!a.fromVideo, frameIndex: a.frameIndex, videoName: a.videoName, boxes: nudity.boxed, blocked: true, nudityBlocked: true });
+          decisions.push({ ...nudity, blocked: false, redacted: true, score: nudity.score });
+          continue;
+        }
+        mlog(`image#${i + 1}:nudity-blocked`, { 总耗时: ms(tImg) });
+        decisions.push(nudity); continue;
+      }
       let nsfw = { blocked: false, score: 0, categories: [], skipped: 'not-run' };
       try {
         if (!nsfwModel) {
@@ -1049,6 +1126,11 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
         }
       }
       mlog(`image#${i + 1}:final`, { blocked: merged.blocked, score: Math.round((merged.score || 0) * 1000) / 1000, cats: merged.categories, uncertain: merged.uncertain || undefined, remote: merged.remote ? (merged.remote.skipped || merged.remote.verdict || (merged.remote.blocked ? 'unsafe' : 'safe')) : undefined, 总耗时: ms(tImg) });
+      if (redactSensitive && merged.blocked) {
+        const boxes = nudity.boxed || [];
+        perImage.push({ name: a.name, fromVideo: !!a.fromVideo, frameIndex: a.frameIndex, videoName: a.videoName, boxes, blocked: true, nudityBlocked: !!nudity.blocked });
+        if (boxes.length) mlog(`image#${i + 1}:redact-candidate`, { 部位框: boxes.length, 视频: a.fromVideo ? a.name : undefined });
+      }
       decisions.push(merged);
     } catch (err) {
       if (isAbortError(err)) throw err;
@@ -1057,7 +1139,55 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
       decisions.push({ blocked: false, score: 0, categories: [], error: String(err && err.message || err) });
     }
   }
+  // 视频：只有峰值置信度过线、且命中的抽帧都带部位框，才改判为「逐帧打码放行」；
+  // 否则把拦截判定补回 decisions（保持原来的拦截行为）。
+  const videoRedactions = [];
+  if (videoHits.length) {
+    const byVideo = new Map();
+    for (const hit of videoHits) {
+      if (!byVideo.has(hit.videoName)) byVideo.set(hit.videoName, []);
+      byVideo.get(hit.videoName).push(hit);
+    }
+    for (const [videoName, hits] of byVideo) {
+      const peak = peakConfidence(hits);
+      const check = redactSensitive && canRedactVideo(hits);
+      if (!check.ok) {
+        mlog('video:redact-skipped', { name: videoName, why: check.why, peak: Math.round(peak * 1000) / 1000 });
+        decisions.push({ blocked: true, score: peak, categories: ['explicit_nudity'], source: 'local:nudenet-320n', video: videoName });
+        continue;
+      }
+      const frameCount = hits[0].frameCount || Math.max(...hits.map((h) => h.frameIndex + 1));
+      const times = videoFrameTimes(frameCount, hits[0].durationSec);
+      videoRedactions.push({
+        name: videoName, videoName, fromVideo: true, peak,
+        frames: hits.sort((a, b) => a.frameIndex - b.frameIndex).map((h) => ({
+          index: h.frameIndex, time: times[h.frameIndex] || 0, boxes: h.boxes, score: h.score,
+        })),
+      });
+      mlog('video:redact-plan', { name: videoName, peak: Math.round(peak * 1000) / 1000, 关键帧: hits.length, 门槛: VIDEO_REDACT_PEAK_SCORE });
+    }
+  }
   const out = mergeDecisions(...decisions);
+  // 打码放行：命中全部来自 NudeNet 且都有部位框、图片（非视频本体）→ 不拦截，交给上层打码
+  if (redactSensitive) {
+    const redactable = perImage.filter((x) => x.blocked && x.nudityBlocked && x.boxes.length && !x.fromVideo);
+    const stubborn = perImage.filter((x) => x.blocked && (!x.nudityBlocked || !x.boxes.length || x.fromVideo));
+    if (!out.blocked && redactable.length && !stubborn.length) {
+      out.redacted = true;
+      out.redactions = redactable.map(({ name, frameIndex, videoName, boxes }) => ({ name, frameIndex, videoName, fromVideo: false, boxes }));
+      out.categories = [...new Set([...(out.categories || []), 'nudity_redacted'])];
+      mlog('images:redacted', { 张数: redactable.length, 框数: redactable.reduce((n, x) => n + x.boxes.length, 0) });
+    } else if (redactable.length && stubborn.length) {
+      mlog('images:redact-skipped', { 原因: '仍有无法打码的命中（无框命中 / 别的层拦下的）', 可打码: redactable.length, 其他: stubborn.length });
+    }
+  }
+  // 视频打码计划一并回传（图片侧没计划时也要带上）
+  if (!out.blocked && videoRedactions.length) {
+    out.redacted = true;
+    out.redactions = [...(out.redactions || []), ...videoRedactions];
+    out.categories = [...new Set([...(out.categories || []), 'nudity_redacted'])];
+    mlog('images:video-redacted', { 视频数: videoRedactions.length });
+  }
   if (!out.blocked && imgFail) out.degraded = true; // 图未明确放行而是「没审到」→ 标记降级
   if (out.blocked && decisions.some((d) => d && d.blocked) && frameImgs.length) {
     // 标出是哪段视频的第几帧命中，拦截提示能说清楚
@@ -1069,7 +1199,7 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
   return out;
 }
 
-export async function moderateUserTurn({ text, attachments = [], apiKey = '', signal, remoteImageReview = true, gatewayId = DEFAULT_GATEWAY_ID, gatewayBaseUrl = '', model = '' } = {}) {
+export async function moderateUserTurn({ text, attachments = [], apiKey = '', signal, remoteImageReview = true, gatewayId = DEFAULT_GATEWAY_ID, gatewayBaseUrl = '', model = '', redactSensitive = true } = {}) {
   throwIfAborted(signal);
   const t0 = performance.now();
   const imgCount = (attachments || []).filter((a) => a && (a.kind === 'image' || a.source === 'video')).length;
@@ -1088,7 +1218,7 @@ export async function moderateUserTurn({ text, attachments = [], apiKey = '', si
   });
   const task = Promise.all([
     moderateText({ text, attachments, apiKey, signal, gatewayId }),
-    moderateImages({ text, attachments, signal, apiKey, remoteReview: remoteImageReview !== false, gatewayId, gatewayBaseUrl, model }),
+    moderateImages({ text, attachments, signal, apiKey, remoteReview: remoteImageReview !== false, gatewayId, gatewayBaseUrl, model, redactSensitive }),
   ]);
   const [textResult, imageResult] = await withAbort(task, signal, 'moderation', timeoutFor('moderation', budget));
   if (textResult.blocked) {
@@ -1101,6 +1231,10 @@ export async function moderateUserTurn({ text, attachments = [], apiKey = '', si
     mlog('turn:blocked-degraded', { reason: '图像模型未就绪，fail-closed 拦截（后台继续预热，可重试）' });
     return { blocked: true, timeout: true, text: textResult, image: { ...imageResult, blocked: true, timeout: true } };
   }
-  mlog('turn:done', { blocked: !!(textResult.blocked || imageResult.blocked), 文本: textResult.blocked ? textResult.categories : 'pass', 图片: imageResult.blocked ? imageResult.categories : (imageResult.skipped || 'pass'), 总耗时: ms(t0) });
-  return { blocked: !!(textResult.blocked || imageResult.blocked), text: textResult, image: imageResult };
+  mlog('turn:done', { blocked: !!(textResult.blocked || imageResult.blocked), 文本: textResult.blocked ? textResult.categories : 'pass', 图片: imageResult.blocked ? imageResult.categories : (imageResult.redacted ? 'redacted' : (imageResult.skipped || 'pass')), 总耗时: ms(t0) });
+  return {
+    blocked: !!(textResult.blocked || imageResult.blocked),
+    text: textResult, image: imageResult,
+    redactions: !textResult.blocked && Array.isArray(imageResult.redactions) ? imageResult.redactions : [],
+  };
 }

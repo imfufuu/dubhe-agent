@@ -114,7 +114,7 @@ test('占位符没有对应块时不抛异常（挂载界面时整页无法打�
   // 文本里偶然出现的私用区占位符（如 \uE000ALIGN0\uE000、\uE000FOLD3\uE000、\uE000CHART2\uE000）曾让
   // alignAt / foldAt / chartAt 读取 undefined 的属性而抛错，挂载时一条历史消息即可让界面打不开。
   for (const tok of ['\uE000ALIGN0\uE000', '\uE000FOLD3\uE000', '\uE000FONT1\uE000', '\uE000COLOR2\uE000',
-    '\uE000FXB4\uE000', '\uE000CHART2\uE000', '\uE000DIAGRAM5\uE000', '\uE000FILE6\uE000', '\uE000IC7\uE000', '\uE000CHOICE8\uE000']) {
+    '\uE000FXB4\uE000', '\uE000CHART2\uE000', '\uE000DIAGRAM5\uE000', '\uE000FILE6\uE000', '\uE000IC7\uE000']) {
     assert.doesNotThrow(() => renderMarkdown(`前缀 ${tok} 后缀`), tok);
     assert.doesNotMatch(String(renderMarkdown(`前缀 ${tok} 后缀`)), /\uE000/, `${tok} 不应以原样输出到页面`);
   }
@@ -189,6 +189,7 @@ test('rendering prompt examples are understood by the actual renderer', async ()
     [':::center\n正文\n:::', 'md-align'],
     [':::card lift\n正文\n:::', 'md-card-lift'],
     [':::fold 标题\n正文\n:::', 'fold'],
-    [':::choice 问题\n- A\n- B\n:::', 'choice-box'],
+    // 2026-11：选择框改为 ask_choice 工具，正文写法不再是控件
+    [':::fold 标题\n正文\n:::', 'fold'],
   ]) assert.ok(renderMarkdown(block).includes(expected), block);
 });

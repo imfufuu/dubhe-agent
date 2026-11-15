@@ -68,7 +68,9 @@ export function installChoiceHandler({ root, store, agent, getBusy, openKeyModal
     if (!box || !root.contains(box)) return false;
     const source = box.closest('.msg[data-id]');
     const owner = store.state.messages.find(x => String(x.id) === source?.dataset.id);
-    if (getBusy() || !owner || owner.role !== 'assistant' || owner.cancelled || owner.error || owner.toolCalls?.length || !owner.done) return true;
+    // ask_choice 生成的选择框：该消息带工具调用（选择框本身），但答案仍需回传，不能因此禁用
+    const viaTool = Array.isArray(owner?.choiceRequest) && owner.choiceRequest.length > 0;
+    if (getBusy() || !owner || owner.role !== 'assistant' || owner.cancelled || owner.error || (owner.toolCalls?.length && !viaTool) || !owner.done) return true;
     const opt = e.target.closest('[data-choice-send]');
     if (opt) {
       const idx = Number(opt.closest('.choice-qblock').dataset.choiceIdx), answers = read(box);

@@ -1,0 +1,408 @@
+{
+ "host": "api.teamorouter.com",
+ "image": "red2x2.png (2x2 纯红 PNG, 73 bytes)",
+ "results": [
+  {
+   "model": "MiniMax-M3",
+   "http": 200,
+   "answer": "红色",
+   "ms": 6485
+  },
+  {
+   "model": "claude-fable-5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3817
+  },
+  {
+   "model": "claude-fable-5-1",
+   "http": 200,
+   "answer": "红色",
+   "ms": 4023
+  },
+  {
+   "model": "claude-fable-5-2",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3309
+  },
+  {
+   "model": "claude-haiku-4-5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 1265
+  },
+  {
+   "model": "claude-haiku-4-5-20251001",
+   "http": 200,
+   "answer": "红色。",
+   "ms": 1413
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3283
+  },
+  {
+   "model": "claude-opus-4-6",
+   "http": 200,
+   "answer": "白色",
+   "ms": 3958
+  },
+  {
+   "model": "claude-opus-4-7",
+   "http": 200,
+   "answer": "白色",
+   "ms": 3760
+  },
+  {
+   "model": "claude-opus-4-8",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3845
+  },
+  {
+   "model": "claude-opus-5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3888
+  },
+  {
+   "model": "claude-opus-5-5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3906
+  },
+  {
+   "model": "claude-sonnet-4-6",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3778
+  },
+  {
+   "model": "claude-sonnet-5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3826
+  },
+  {
+   "model": "claude-sonnet-5-5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 4264
+  },
+  {
+   "model": "deepseek-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3069
+  },
+  {
+   "model": "deepseek-flash-1017",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2299
+  },
+  {
+   "model": "deepseek-flash-free",
+   "http": 200,
+   "answer": "红色",
+   "ms": 1646
+  },
+  {
+   "model": "deepseek-v4-flash",
+   "http": 400,
+   "answer": "ERR 模型 'deepseek-v4-flash' 在 /v1/chat/completions 不支持图片输入。请移除图片内容或改用多模态模型。",
+   "ms": 413
+  },
+  {
+   "model": "deepseek-v4-flash-free",
+   "http": 400,
+   "answer": "ERR 模型 'deepseek-v4-flash-free' 在 /v1/chat/completions 不支持图片输入。请移除图片内容或改用多模态模型。",
+   "ms": 422
+  },
+  {
+   "model": "deepseek-v4-flash-vision-exp",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2179
+  },
+  {
+   "model": "deepseek-v4-pro",
+   "http": 400,
+   "answer": "ERR 模型 'deepseek-v4-pro' 在 /v1/chat/completions 不支持图片输入。请移除图片内容或改用多模态模型。",
+   "ms": 415
+  },
+  {
+   "model": "deepseek-v4-pro-260425",
+   "http": 200,
+   "answer": "(空 content; reasoning=我们被要求只回答颜色。但需要先看看图片内容。用户发了一个消息：“这张图是什么颜色)",
+   "ms": 7234
+  },
+  {
+   "model": "doubao-seed-2.0-lite",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 726
+  },
+  {
+   "model": "doubao-seed-2.1-lite",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 857
+  },
+  {
+   "model": "doubao-seed-2.1-pro",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 1521
+  },
+  {
+   "model": "gemini-3.1-flash-lite-preview",
+   "http": 200,
+   "answer": "红色",
+   "ms": 8532
+  },
+  {
+   "model": "gemini-3.1-pro-preview",
+   "http": 200,
+   "answer": "红色",
+   "ms": 15244
+  },
+  {
+   "model": "gemini-3.5-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2269
+  },
+  {
+   "model": "gemini-3.5-flash-lite",
+   "http": 200,
+   "answer": "红",
+   "ms": 8563
+  },
+  {
+   "model": "gemini-3.6-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 9370
+  },
+  {
+   "model": "gemini-3.7-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 42807
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 3415
+  },
+  {
+   "model": "gemini-4-argon",
+   "http": 200,
+   "answer": "红色",
+   "ms": 22293
+  },
+  {
+   "model": "gemini-4-carbon",
+   "http": 200,
+   "answer": "红色",
+   "ms": 8636
+  },
+  {
+   "model": "gemini-4-hydrogen",
+   "http": 200,
+   "answer": "红色",
+   "ms": 4038
+  },
+  {
+   "model": "gemini-nano-banana-2.1",
+   "http": 200,
+   "answer": "(空回复)",
+   "ms": 2312
+  },
+  {
+   "model": "glm-5.2",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2209
+  },
+  {
+   "model": "glm-5.3",
+   "http": 200,
+   "answer": "红色。",
+   "ms": 2297
+  },
+  {
+   "model": "glm-5.3-flash",
+   "http": 200,
+   "answer": "红色。",
+   "ms": 4072
+  },
+  {
+   "model": "glm-5.3-flash-free",
+   "http": 200,
+   "answer": "红色。",
+   "ms": 2400
+  },
+  {
+   "model": "gpt-5.4",
+   "http": 200,
+   "answer": "红色",
+   "ms": 5788
+  },
+  {
+   "model": "gpt-5.4-mini",
+   "http": 200,
+   "answer": "红色",
+   "ms": 1413
+  },
+  {
+   "model": "gpt-5.5",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2736
+  },
+  {
+   "model": "gpt-5.6-luna",
+   "http": 200,
+   "answer": "红色",
+   "ms": 1310
+  },
+  {
+   "model": "gpt-5.6-sol",
+   "http": 200,
+   "answer": "浅绿色",
+   "ms": 3434
+  },
+  {
+   "model": "gpt-5.6-terra",
+   "http": 200,
+   "answer": "红色",
+   "ms": 1751
+  },
+  {
+   "model": "gpt-6-astra",
+   "http": 200,
+   "answer": "红色",
+   "ms": 6700
+  },
+  {
+   "model": "gpt-6-luna",
+   "http": 200,
+   "answer": "红色",
+   "ms": 1903
+  },
+  {
+   "model": "gpt-6-sol",
+   "http": 200,
+   "answer": "青绿色。",
+   "ms": 2822
+  },
+  {
+   "model": "gpt-6.1-sol",
+   "http": 200,
+   "answer": "红色",
+   "ms": 5275
+  },
+  {
+   "model": "gpt-6.1-terra",
+   "http": 200,
+   "answer": "红色",
+   "ms": 1901
+  },
+  {
+   "model": "grok-4.6",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 4173
+  },
+  {
+   "model": "grok-4.7",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 2784
+  },
+  {
+   "model": "jev-1.13.0",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 666
+  },
+  {
+   "model": "jev-1.14.0",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 620
+  },
+  {
+   "model": "kimi-k3",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2472
+  },
+  {
+   "model": "kimi-k3.1-pro",
+   "http": 200,
+   "answer": "红蓝色",
+   "ms": 29973
+  },
+  {
+   "model": "kimi-k3.1-pro[1M]",
+   "http": 400,
+   "answer": "ERR 模型 'kimi-k3.1-pro[1M]' 暂不支持调用，请改用 GET /v1/models 中的其他模型。",
+   "ms": 462
+  },
+  {
+   "model": "kimi-k3[1M]",
+   "http": 200,
+   "answer": "红色",
+   "ms": 2474
+  },
+  {
+   "model": "mimo-v2.6-flash",
+   "http": 200,
+   "answer": "红色",
+   "ms": 47856
+  },
+  {
+   "model": "mimo-v2.6-pro",
+   "http": 200,
+   "answer": "红色",
+   "ms": 46231
+  },
+  {
+   "model": "minimax-m3.1-flash",
+   "http": 200,
+   "answer": "粉色和青绿色",
+   "ms": 5035
+  },
+  {
+   "model": "qwen3.7-flash",
+   "http": 400,
+   "answer": "ERR 无法完成请求。",
+   "ms": 1421
+  },
+  {
+   "model": "qwen3.7-max",
+   "http": 200,
+   "answer": "粉色",
+   "ms": 44009
+  },
+  {
+   "model": "qwen3.8-flash",
+   "http": 503,
+   "answer": "ERR 服务暂时无法处理此请求，请稍后重试。",
+   "ms": 1192
+  },
+  {
+   "model": "qwen3.8-max",
+   "http": "ERR",
+   "answer": "The read operation timed out",
+   "ms": 90364
+  }
+ ]
+}

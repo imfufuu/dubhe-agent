@@ -10,13 +10,27 @@ export function syncImageReviewRow(settings, doc = document) {
   row.hidden = !on;
   const input = doc.getElementById('set-image-review');
   if (input) input.disabled = !on;
+  const redact = doc.getElementById('row-auto-redact');
+  if (redact) redact.hidden = !on;
+  const redactInput = doc.getElementById('set-auto-redact');
+  if (redactInput) redactInput.disabled = !on;
   return on;
 }
 export function installModerationSetting({ store, changed = () => {} }) {
   const input = document.getElementById('set-moderation'), modal = document.getElementById('moderation-risk-modal');
   if (!input || !modal) return { sync() {} };
   const ack = document.getElementById('moderation-risk-ack'), confirm = document.getElementById('moderation-risk-confirm');
-  const sync = () => { input.checked = effectiveModeration(store.state.settings); syncImageReviewRow(store.state.settings); };
+  const autoRedact = document.getElementById('set-auto-redact');
+  const sync = () => {
+    input.checked = effectiveModeration(store.state.settings);
+    // 自动打码默认开启：只有显式关掉过才是 false
+    if (autoRedact) autoRedact.checked = store.state.settings.autoRedact !== false;
+    syncImageReviewRow(store.state.settings);
+  };
+  if (autoRedact) autoRedact.addEventListener('change', () => {
+    store.state.settings.autoRedact = autoRedact.checked;
+    store.notify(); changed('autoRedact', autoRedact.checked);
+  });
   const close = () => { modal.classList.remove('open'); sync(); input.focus(); };
   const pending = () => { input.checked = true; ack.checked = false; confirm.disabled = true; modal.classList.add('open'); document.getElementById('moderation-risk-cancel').focus(); };
   input.addEventListener('change', () => {

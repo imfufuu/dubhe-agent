@@ -34,3 +34,28 @@ export function extractChoices(source) {
   }
   return { rest: output.join('\n'), groups };
 }
+
+// ─── 选择框：只由工具生成（ask_choice），正文里的 `:::choice` 语法已取消 ──────────
+// 工具参数：{ questions: [{ question, options: [string] | [{label}], multi? }] }
+// 返回 { ok, groups:[{title, body, multi, options:[...]}] }，UI 直接复用 choiceHtml 渲染。
+export const CHOICE_MAX_QUESTIONS = 6;
+export const CHOICE_MIN_OPTIONS = 2;
+export const CHOICE_MAX_OPTIONS = 12;
+
+export function normalizeChoiceRequest(args = {}) {
+  const raw = Array.isArray(args?.questions) ? args.questions : (Array.isArray(args?.choices) ? args.choices : []);
+  const groups = [];
+  for (const item of raw.slice(0, CHOICE_MAX_QUESTIONS)) {
+    if (!item || typeof item !== 'object') continue;
+    const title = String(item.question ?? item.title ?? item.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const opts = (Array.isArray(item.options) ? item.options : [])
+      .map((o) => (o && typeof o === 'object' ? String(o.label ?? o.value ?? '') : String(o ?? '')))
+      .map((o) => o.replace(/\s+/g, ' ').trim().slice(0, 120))
+      .filter(Boolean)
+      .slice(0, CHOICE_MAX_OPTIONS);
+    if (!title || opts.length < CHOICE_MIN_OPTIONS) continue;
+    groups.push({ title, body: opts.map((o) => `- ${o}`).join('\n'), multi: item.multi === true || item.multiple === true, options: opts });
+  }
+  if (!groups.length) return { ok: false, error: `ask_choice 需要至少 1 个问题、每题至少 ${CHOICE_MIN_OPTIONS} 个选项（最多 ${CHOICE_MAX_QUESTIONS} 题）。`, groups: [] };
+  return { ok: true, groups };
+}

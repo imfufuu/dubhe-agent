@@ -811,18 +811,23 @@ JS/Python 支持 `path` 读取已存在源码代替重复 `code`；长内联 JS/
 - 原生caret-color红黄蓝绿青蓝紫循环，不改变文字/选区/输入法；失焦后台停止。Ultra直接渐变避免负z失效，Running/Reading/Writing中性抛光，减少动效时静态可见。
 - 介绍片不因减少动效自动跳导航，#gate与HTML状态类隔离，2D轻量回退；渐显低阈值观察与几何回退。导航聚焦能力/流程/边界，手机不堆锚点，功能融入能力而非V1.7栏目；日志当前概览、历史折叠、仓库可追溯。
 
-### 图片选择框
+### 选择框（`ask_choice`，正文语法已取消）
 
-最终答复可在 `:::choice` 中使用图片选项，也可与普通文本选项混用；图片地址支持安全的 HTTP(S)、图片 data URL 或 `sandbox:路径`。用户回答完所有问题后需点击“提交”，每题都可附加其他输入。
+选择题**只有 `ask_choice` 工具**，正文里的 `:::choice` 语法在 2026-11 已取消：写了也只当普通文字显示，不会再变成可点控件（`js/ui-markdown.js` 顶部注释与 `js/config.js` 系统提示词都已写死这条）。工具参数与上限：最多 6 题、每题 2–12 个短选项，`multi: true` 可多选。
 
-```text
-:::choice 选择一个方案
-- ![方案一](https://example.com/one.png)
-- ![方案二](https://example.com/two.png)
-- 其他方案
-:::
+```json
+{
+  "questions": [
+    { "question": "选哪个方案？", "options": ["方案一", "方案二", "其他"] },
+    { "question": "还要做哪些？（可多选）", "multi": true, "options": ["补测试", "写文档"] }
+  ]
+}
 ```
 
+- 选项写字符串即可；也可以传 `{ "label": "……" }`。
+- 选项写成 Markdown 图片（`![方案一](https://example.com/one.png)`）会渲染成图片按钮，可与普通文字选项混用；图片地址支持安全的 HTTP(S)、图片 data URL 或 `sandbox:路径`。
+- 每题都带一个「其他输入（可选）」输入框；多题时需逐题作答并点「提交」，用户点选后本轮自动带着答案继续，模型不需要在同一轮先汇报进度。
+- 只在两种情况下调用：① 目标一开始就有严重歧义，猜错方向会白做；② 遇到必须由用户拍板的问题。
 
 ---
 
@@ -831,6 +836,8 @@ JS/Python 支持 `path` 读取已存在源码代替重复 `code`；长内联 JS/
 - Workers AI 独立网关：完整模型目录（20 个，标注 `agent_tools`）、function tools 双格式降级、参数规范化与 `/health`，已重新部署并真实请求验证；详见 [`workers-ai/README.md`](./workers-ai/README.md)。
 - 架构：回合环境内核 + 运行时工具注册表，见 [`AGENT_ARCHITECTURE.md`](./AGENT_ARCHITECTURE.md)；Agent 可自注册工具（需用户确认），见 [`SELF_REGISTERED_TOOLS.md`](./SELF_REGISTERED_TOOLS.md)。
 - **调节器 v2**：独立页面（与设置页同款、平滑展开）；温度只剩智能自调节 + 四个预设档位；环境可在 Agent 模式（全部工具与系统提示词）与对话模式（**不上传任何提示词、零工具**）间切换。自注册工具管理与用户确认已迁到设置页 / 对话输出确认卡。
+- **多模态体检（2026-11-08）**：2×2 红图打 67 个模型、合成视频/音频测识别，结果见 [`MULTIMODAL_PROBE_REPORT.md`](./MULTIMODAL_PROBE_REPORT.md)；据此把视频/音频请求从被丢弃的 `file` 部件改成 `image_url` 部件，并让 `.cn` 线路不再显示国外多模态模型。
+- **识图 503 已定位并修复**：真机复现发现 `deepseek-v4-flash-vision-exp` 收到 `reasoning:false` 就回 `503 service_unavailable`，去掉该字段即 200；报告见 [`VISION_503_REPORT.md`](./VISION_503_REPORT.md)。
 - 审核：多语言加固与 3 轮重复验证报告 [`MODERATION_AUDIT.md`](./MODERATION_AUDIT.md)；C++ 工具链检查 [`CPP_TOOLCHAIN_REPORT.md`](./CPP_TOOLCHAIN_REPORT.md)。
 - 西夏文字体**以仓库自托管的完整 Tangut Yinchuan TTF 为首选源**（随 Pages 一起发布），用户提供的 `t8rntt.ttf` 临时链接降为第二回退、旧 Wenhai 分片兜底；临时托管过期也不会退化成缺字，离线分享仍内嵌轻量本地分片。
 - 鉴权矩阵 [`AUTH_MATRIX.md`](./AUTH_MATRIX.md)：Workers AI 网关可选 `GATEWAY_TOKEN` / `ALLOWED_ORIGINS`，客户端「网关访问令牌（可选）」只存本机且不进导出；静态 Pages 不能保守服务端秘密，公开站点需 Cloudflare Access / WAF / 速率限制。

@@ -2,7 +2,8 @@
 // 状态行只汇报模型 / 开关 / 线路；能力裁剪明细仅从设置页展开，避免在对话区制造告警胶囊。
 import { uiText as localeText } from './locale.js';
 import { isSmartRouter, SMART_ROUTER_LABEL } from './smartrouter.js?v=2026.10.25.1';
-import { reasoningLevelLabel } from './reasoning.js?v=2026.10.25.1';
+import { reasoningLevelI18nLabel } from './reasoning.js?v=2026.10.25.1';
+import { t } from './i18n.js?v=2026.10.25.1';
 import { getTransport } from './api.js?v=2026.10.25.1';
 import { DROP_REASON_FIX } from './executionContext.js?v=2026.10.25.1';
 
@@ -16,12 +17,12 @@ export function renderCapabilityTableHtml(preview) {
   const dropped = Array.isArray(p.dropped) ? p.dropped : [];
   const tier = p.tier || {};
   const rows = [
-    `<div class="tok-row"><span>可用工具</span><span class="mono">${allowed.length} / ${p.total || allowed.length + dropped.length}</span></div>`,
-    `<div class="tok-row"><span>思考档位</span><span>${esc(tier.displayTier || '—')}${tier.canDispatch ? '（可委派）' : '（不可委派）'}</span></div>`,
+    `<div class="tok-row"><span>${esc(t('可用工具'))}</span><span class="mono">${allowed.length} / ${p.total || allowed.length + dropped.length}</span></div>`,
+    `<div class="tok-row"><span>${esc(t('思考档位'))}</span><span>${esc(tier.displayTier || '—')}${tier.canDispatch ? `（${esc(t('可委派'))}）` : `（${esc(t('不可委派'))}）`}</span></div>`,
   ];
   let list = '';
   if (dropped.length) {
-    list = `<div class="cap-drop-h">未启用 ${dropped.length} 个</div>` + dropped.map((d) => {
+    list = `<div class="cap-drop-h">${esc(t('未启用 {n} 个', { n: dropped.length }))}</div>` + dropped.map((d) => {
       const fix = DROP_REASON_FIX[d.reason];
       const btn = fix && fix.kind !== 'settings'
         ? `<button type="button" class="tok-btn cap-fix" data-fix="${esc(fix.kind)}" data-tool="${esc(d.name)}">${esc(fix.label)}</button>` : '';
@@ -48,12 +49,13 @@ export function installCapabilityPanel({
     if (!line) return;
     const settings = store.state.settings;
     const bits = [['model', store.state.model === '__system__' ? 'system-commands' : (isSmartRouter(store.state.model) ? SMART_ROUTER_LABEL : store.state.model)]];
-    if (settings.thinking !== false) bits.push(['think', `思考 ${reasoningLevelLabel(settings.reasoningLevel)}`]);
-    if (settings.sandboxEnabled) bits.push(['sandbox', '沙箱']);
-    if (store.state.relayOk === true && settings.webEnabled !== false) bits.push(['web', '联网']);
-    bits.push(['transport', getTransport() === 'proxy' ? '中继' : '直连']);
+    // 状态行跟着界面语言走：思考档位也用本地名字（中文「深入」、英文 High、日本語 深掘り …）
+    if (settings.thinking !== false) bits.push(['think', `${t('思考')} ${reasoningLevelI18nLabel(settings.reasoningLevel)}`]);
+    if (settings.sandboxEnabled) bits.push(['sandbox', t('沙箱')]);
+    if (store.state.relayOk === true && settings.webEnabled !== false) bits.push(['web', t('联网')]);
+    bits.push(['transport', getTransport() === 'proxy' ? t('中继') : t('直连')]);
     const panel = $('#sandbox-panel');
-    if (panel && !panel.classList.contains('collapsed')) bits.push(['panel', '面板']);
+    if (panel && !panel.classList.contains('collapsed')) bits.push(['panel', t('面板')]);
     const signature = JSON.stringify(bits);
     if (signature !== lastCapSig || !line.firstChild) {
       line.innerHTML = bits.map(([key, label]) => `<span class="cap-pill" data-cap="${key}">${esc(label)}</span>`).join('<span class="cap-sep">  ·  </span>');

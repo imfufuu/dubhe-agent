@@ -80,7 +80,22 @@ async function oneShot(body, apiKey, signal, { gatewayId = DEFAULT_GATEWAY_ID, g
   const raw = await res.text();
   if (!res.ok) {
     let msg = raw.slice(0, 400);
-    try { const j = JSON.parse(raw); msg = (j.error && j.error.message) || msg; } catch { /* 原文 */ }
+    let code = '';
+    try {
+      const j = JSON.parse(raw);
+      msg = (j.error && j.error.message) || msg;
+      // 网关把原因放在 type（model_region_restricted），code 只是数字 403
+      code = String((j.error && (j.error.type || j.error.code)) || '');
+    } catch { /* 原文 */ }
+    // .cn 节点会按地区拒绝国外多模态模型（实测 403 model_region_restricted），说清楚「换模型/换线路」，
+    // 别让人以为是网络问题反复重试。
+    if (res.status === 403 && /region|地区/i.test(code + msg)) {
+      const err = new Error(`该模型在当前网关线路不可用（${code || 'region_restricted'}）：请改用国内模型，或在设置里把网关线路切到 .com。原始信息：${msg}`);
+      err.status = res.status;
+      err.body = raw;
+      err.regionBlocked = true;
+      throw err;
+    }
     const err = new Error(`识图接口 ${res.status}：${msg}`);
     err.status = res.status;
     err.body = raw;
@@ -201,8 +216,22 @@ export async function analyzeImage({ apiKey, prompt, dataUrl, dataUrls, model, s
 
 // 只有 DeepSeek / GLM 系默认会「先思考再答」且认 reasoning:false；Gemini / Claude 不认这个字段，
 // 传了反而可能 400（会自动重试一次，但白跑一趟）。
+// 例外：带 vision 的识别专用模型（如 deepseek-v4-flash-vision-exp）在网关侧收到 reasoning:false
+// 会直接回 503 service_unavailable（2026-11 实测，trace e695b380），因此这类模型一律不发该字段。
 function wantsReasoningOff(model) {
-  return /^(deepseek|glm)/i.test(String(model || ''));
+  const id = String(model || '');
+  if (/vision/i.test(id)) return false;
+  return /^(deepseek|glm)/i.test(id);
+}
+
+// reasoning:false 被服务端拒绝时的回落条件：400/422 且报错提到 reasoning/thinking，
+// 或网关把不认识的字段折成 503 service_unavailable。每次调用最多回落一次。
+function shouldDropReasoning(err) {
+  const status = Number(err && err.status) || 0;
+  const body = String((err && (err.body || err.message)) || '');
+  if (status === 503) return true;
+  if (status === 400 || status === 422) return /reasoning|thinking/i.test(body) || /service_unavailable/i.test(body);
+  return false;
 }
 
 // 公共循环：发一轮，finish_reason=length 就续写，最多 VISION_CONTINUES 次；汇总 usage 回调计费。
@@ -227,7 +256,7 @@ async function runVisionTurns({ model, content, apiKey, signal, onUsage, promptL
       if (typeof beforeRequest === 'function') beforeRequest();
       shot = await oneShot(body, apiKey, signal, { gatewayId, gatewayBaseUrl, noReplay });
     } catch (err) {
-      if (disableReasoning && err && err.status === 400 && /reasoning|thinking/i.test(String(err.body || err.message || ''))) {
+      if (disableReasoning && shouldDropReasoning(err)) {
         disableReasoning = false;
         i -= 1;
         continue;
@@ -269,8 +298,12 @@ const VIDEO_MIME = /^video\/(mp4|webm|quicktime|x-m4v)$/i;
 
 /**
  * 用视频识别模型看一段视频（data:video/...;base64 URL）。
- * 走 OpenAI 兼容 chat/completions 的 `file` 部件（filename + file_data），这是网关唯一真正把视频喂给 Gemini 的写法：
- * `video_url` 部件会被静默丢弃（模型靠文件名瞎编），非 Gemini 模型会把 file 部件剥掉——所以模型表只收录 Gemini。
+ *
+ * 2026-11-08 真机复测（1.2s / 5s / 8s mp4 与 webm，实测 prompt_tokens 判定是否真的收到了文件）：
+ *   · `file:{filename,file_data}` 已被网关**静默丢弃**（prompt_tokens 只有 13–14，模型照着文件名瞎编，例如编出「一只小猫趴在窝里」）；
+ *   · `video_url` 同样被丢弃；
+ *   · **`image_url` 部件才是真正被喂进视频的那个**（8s 640×360 → prompt_tokens 537，模型正确描述彩色条纹测试图；5s 红方块 → 324，答「画面中有一个红色的正方形」）。
+ * 因此这里改用 image_url 承载视频 data URL（Gemini 侧按视频解析）。非 Gemini 模型仍会把非图片部件剥掉，所以模型表只收录 Gemini。
  */
 export async function analyzeVideo({ apiKey, prompt, dataUrl, filename, model, signal, onUsage, durationSec = 0, gatewayId = DEFAULT_GATEWAY_ID, gatewayBaseUrl = '' }) {
   if (gatewayId !== DEFAULT_GATEWAY_ID) throw new Error(`${getGateway(gatewayId).name} 官方直连的视频 file-part 协议尚未验证；本次已阻止密钥跨网关发送。`);
@@ -287,7 +320,8 @@ export async function analyzeVideo({ apiKey, prompt, dataUrl, filename, model, s
   const text = String(prompt || DEFAULT_VIDEO_PROMPT).trim() || DEFAULT_VIDEO_PROMPT;
   const content = [
     { type: 'text', text },
-    { type: 'file', file: { filename: String(filename || 'video.mp4'), file_data: fileData } },
+    // 视频走 image_url 部件：网关目前只认这个（详见函数头注释）。
+    { type: 'image_url', image_url: { url: fileData } },
   ];
   return runVisionTurns({ model: resolveVideoModel(model), content, apiKey, signal, onUsage, promptLen: text.length, videoSeconds: durationSec, gatewayId, gatewayBaseUrl });
 }
@@ -298,6 +332,8 @@ export async function analyzeAudio({ apiKey, prompt, dataUrl, filename, model, s
   if (!apiKey) throw Error('未配置 API Key');
   const media = normalizeAudioData(dataUrl, filename);
   const text = String(prompt || '转录可听清的语音，标注语言、近似时间点和说话人 A/B；标记听不清处，不猜测真实身份。另列摘要、待办和非语音声音。时间点与说话人区分不是强制对齐结果。').trim();
-  const content = [{ type: 'text', text }, { type: 'file', file: { filename: String(filename || 'audio.mp3'), file_data: media.dataUrl } }];
+  // 音频同样只认 image_url 部件：2026-11-08 实测「先低后高」的两段音，image_url 答对（prompt_tokens 117），
+  // file / input_audio 都被丢弃（42 / 10，答「听不出」或胡乱描述）。
+  const content = [{ type: 'text', text }, { type: 'image_url', image_url: { url: media.dataUrl } }];
   return runVisionTurns({ model: resolveAudioModel(model), content, apiKey, signal, onUsage, promptLen: text.length, audio: true, gatewayId, gatewayBaseUrl });
 }

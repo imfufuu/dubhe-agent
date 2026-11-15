@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { THINKING_LABEL, formatThoughtDuration } from '../js/thinking-labels.js';
-import { extractChoices } from '../js/choices.js';
-import { renderMarkdown } from '../js/ui-markdown.js?v=2026.10.25.1';
+import { normalizeChoiceRequest } from '../js/choices.js';
+import { renderMarkdown, choiceBoxHtml } from '../js/ui-markdown.js?v=2026.10.25.1';
 import { VISION_MODELS, VIDEO_MODELS, IMAGE_MODELS } from '../js/config.js';
 
 const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
@@ -22,16 +22,17 @@ test('② Thinking 英文标签与时长格式', () => {
   assert.doesNotMatch(read('js/ui.js'), /思考摘要|思考过程/);
 });
 
-test('③ :::choice multi 多选语法', () => {
-  const src = ':::choice multi 选语言\n- 中文\n- English\n- 日本語\n:::';
-  const { groups } = extractChoices(src);
+test('③ ask_choice 的多选（multi）问题渲染成复选框', () => {
+  // 2026-11：:::choice multi 语法取消，多选改由 ask_choice 的 multi:true 表达
+  const { groups } = normalizeChoiceRequest({ questions: [{ question: '选语言', options: ['中文', 'English', '日本語'], multi: true }] });
   assert.equal(groups.length, 1);
-  assert.equal(groups[0][0].multi, true);
-  assert.equal(groups[0][0].title, '选语言');
-  const html = renderMarkdown(src);
+  assert.equal(groups[0].multi, true);
+  assert.equal(groups[0].title, '选语言');
+  const html = choiceBoxHtml(groups);
   assert.match(html, /data-choice-multi="1"/);
   assert.match(html, /choice-checkbox/);
   assert.match(read('js/ui-choices.js'), /choiceMulti/);
+  assert.doesNotMatch(renderMarkdown(':::choice multi 选语言\n- 中文\n:::'), /choice-box/, '正文语法不再渲染控件');
 });
 
 test('④ 调节器无工具跳转 / ⑤ 思考设置同行 / ⑩ 对话模式隐藏五个按钮', () => {

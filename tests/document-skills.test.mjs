@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { AUDIO_MODELS, VIDEO_MODELS, DEFAULT_AUDIO_MODEL, resolveAudioModel } from '../js/config.js';
 import { normalizeAudioData, AUDIO_MAX_BYTES } from '../js/audio-format.js';
-import { analyzeAudio } from '../js/vision.js';
+import { analyzeAudio, analyzeVideo } from '../js/vision.js';
 import { executeTool, TOOL_DEFS } from '../js/tools.js';
 import { createFS } from '../js/sandbox.js';
 import { buildOpenAIMessages } from '../js/api.js';
@@ -42,9 +42,46 @@ test('audio request uses the same filename/file_data parts as video, never audio
     const text = await analyzeAudio({ apiKey: 'test-only-key', dataUrl: audio, filename: 'voice.wav', model: AUDIO_MODELS[2].id, prompt: 'Transcribe', onUsage: u => { usage = u; } });
     assert.match(text, /transcript/); const r = requests[0]; assert.match(r.url, /\/v1\/chat\/completions$/);
     assert.equal(r.body.model, AUDIO_MODELS[2].id); assert.equal(r.body.stream, false);
-    assert.deepEqual(r.body.messages[0].content[1], { type: 'file', file: { filename: 'voice.wav', file_data: audio } });
+    assert.deepEqual(r.body.messages[0].content[1], { type: 'image_url', image_url: { url: audio } }, '音频同样走 image_url 部件（file / input_audio 会被网关丢弃）');
     assert.equal(r.body.messages[0].content[0].text, 'Transcribe'); assert.doesNotMatch(JSON.stringify(r.body), /input_audio|audio_url|video_url/);
     assert.equal(usage.input, 120); assert.equal(usage.output, 30); assert.equal(usage.inputUnavailable, false);
+  } finally { globalThis.fetch = old; }
+});
+test('视频请求同样走 image_url 部件，且不会发 reasoning:false（Gemini 不认这个字段）', async () => {
+  const old = globalThis.fetch, requests = [];
+  globalThis.fetch = async (url, options) => { requests.push({ url, body: JSON.parse(options.body) }); return apiReply('一个红色方块在移动。'); };
+  const video = 'data:video/mp4;base64,' + Buffer.from('fake').toString('base64');
+  try {
+    const text = await analyzeVideo({ apiKey: 'test-only-key', dataUrl: video, filename: 'clip.mp4', model: VIDEO_MODELS[0].id, prompt: '描述' });
+    assert.match(text, /红色方块/);
+    const body = requests[0].body;
+    assert.equal(body.model, VIDEO_MODELS[0].id);
+    assert.deepEqual(body.messages[0].content[1], { type: 'image_url', image_url: { url: video } }, '视频必须放进 image_url，file/video_url 会被网关静默丢弃');
+    assert.equal('reasoning' in body, false, 'Gemini 系不认 reasoning:false，不要发');
+    assert.doesNotMatch(JSON.stringify(body), /"file":|video_url/);
+  } finally { globalThis.fetch = old; }
+});
+test('地区限制（403 model_region_restricted）给出可照做的提示，而不是原样抛网关文案', async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ error: { message: '该模型在您所在地区暂不可用', type: 'model_region_restricted', code: 403 } }, { status: 403 });
+  const audio2 = 'data:audio/wav;base64,' + Buffer.from('RIFF0000WAVEfmt 000000000000data0000').toString('base64');
+  try {
+    await assert.rejects(analyzeAudio({ apiKey: 'test-only-key', dataUrl: audio2 }), (err) => {
+      assert.match(err.message, /当前网关线路不可用/);
+      assert.match(err.message, /403|region/i);
+      assert.match(err.message, /\.com/, '要告诉用户可以切到 .com');
+      assert.equal(err.regionBlocked, true);
+      return true;
+    });
+  } finally { globalThis.fetch = old; }
+});
+test('音视频请求里也不出现 reasoning 字段（Gemini 不认，发了只会白跑一趟）', async () => {
+  const old = globalThis.fetch; const bodies = [];
+  globalThis.fetch = async (_, options) => { bodies.push(JSON.parse(options.body)); return apiReply('ok'); };
+  const a = 'data:audio/wav;base64,' + Buffer.from('RIFF0000WAVEfmt 000000000000data0000').toString('base64');
+  try {
+    await analyzeAudio({ apiKey: 'k', dataUrl: a, model: AUDIO_MODELS[0].id });
+    for (const b of bodies) assert.equal('reasoning' in b, false, '音视频识别不发 reasoning');
   } finally { globalThis.fetch = old; }
 });
 test('audio continuation joins full results and marks missing gateway usage as incomplete', async () => {

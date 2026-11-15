@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { renderMarkdown, hydrateSandboxMedia } from '../js/ui-markdown.js';
+import { renderMarkdown, hydrateSandboxMedia, choiceBoxHtml } from '../js/ui-markdown.js';
 import { installChoiceHandler, choiceSummaryHtml } from '../js/ui-choices.js';
+import { normalizeChoiceRequest } from '../js/choices.js';
+// 2026-11：选择框只由 ask_choice 工具生成 —— 测试用同一套归一化 + 渲染，不再依赖正文语法
+const choiceHtml = (questions) => choiceBoxHtml(normalizeChoiceRequest({ questions }).groups);
 import { recordChecklistCall } from '../js/checklist.js';
 import { placeChecklistCompletion } from '../js/ui-toolflow.js';
 import { isCnUnavailableModel, gatewayRequest } from '../js/api.js';
@@ -12,7 +15,7 @@ import { fileCardIconHtml } from '../js/file-card.js';
 import { createAssistantFootPainter } from '../js/ui-foot.js';
 
 test('choices wait for submit, preserve back navigation and other text, and persist a summary', () => {
-  const html = renderMarkdown(':::choice First\n- ![A](sandbox:img/a.png)\n- B\n:::\n\n:::choice Second\n- C\n- D\n:::');
+  const html = choiceHtml([{ question: 'First', options: ['![A](sandbox:img/a.png)', 'B'] }, { question: 'Second', options: ['C', 'D'] }]);
   const dom = new JSDOM(`<div id="root"><div class="msg" data-id="a">${html}</div></div>`);
   const root = dom.window.document.querySelector('#root');
   const box = root.querySelector('.choice-box');
@@ -37,7 +40,7 @@ test('choices wait for submit, preserve back navigation and other text, and pers
 });
 
 test('incomplete choices are not submitted and unsafe image URLs are never rendered', () => {
-  const html = renderMarkdown(':::choice Q\n- ![X](javascript:alert)\n- Y\n:::');
+  const html = choiceHtml([{ question: 'Q', options: ['![X](javascript:alert)', 'Y'] }]);
   assert.doesNotMatch(html, /<img[^>]+javascript:/);
   const dom = new JSDOM(`<div id="root"><div class="msg" data-id="a">${html}</div></div>`);
   const root = dom.window.document.querySelector('#root'); let sent = false, warning = false;
@@ -192,7 +195,7 @@ test('share snapshot includes the saved choice summary, not live buttons', async
   const previous = globalThis.document; globalThis.document = dom.window.document;
   try {
     const { snapshotMessage } = await import('../js/share-document.js');
-    const message = { id: 'a', role: 'assistant', text: ':::choice Pick\n- Yes\n- No\n:::', choiceResults: { 0: [{ question: 'Pick', answer: 'Yes' }] } };
+    const message = { id: 'a', role: 'assistant', text: '挑一个', choiceRequest: normalizeChoiceRequest({ questions: [{ question: 'Pick', options: ['Yes', 'No'] }] }).groups, choiceResults: { 0: [{ question: 'Pick', answer: 'Yes' }] } };
     const result = snapshotMessage(message, [message], { read() { return null; } });
     assert.match(result.textContent, /Pick/);
     assert.match(result.textContent, /Yes/);
@@ -319,7 +322,7 @@ test('dirty deletion asks for confirmation and closing project can cancel or dis
 });
 
 test('single choice can be deselected and custom input is mutually exclusive', () => {
-  const dom = new JSDOM(`<div id="root"><div class="msg" data-id="a">${renderMarkdown(':::choice Pick\n- Yes\n- No\n:::')}</div></div>`);
+  const dom = new JSDOM(`<div id="root"><div class="msg" data-id="a">${choiceHtml([{ question: 'Pick', options: ['Yes', 'No'] }])}</div></div>`);
   const root = dom.window.document.querySelector('#root'), box = root.querySelector('.choice-box');
   const msg = { id: 'a', role: 'assistant', done: true };
   let sent = '';

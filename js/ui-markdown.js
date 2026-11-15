@@ -1,6 +1,7 @@
-import { extractChoices, choiceOptions } from './choices.js';
+import { choiceOptions } from './choices.js';
 import { installFlagRule, protectFlagTablePipes, extractFallbackFlags } from './flag-directive.js?v=2026.10.25.1';
 import { uiText as messageLocaleText } from './locale.js';
+import { partLabel } from './media-redaction.js';
 // ─── UI · Markdown / 消息片段渲染（P4 拆分：从 ui.js 模块级抽出，不依赖 mountUI 闭包）────────
 // 拥有：DOM 小工具（$ / $$ / el / esc）、安全链接与沙箱媒体（safeHref / safeImgSrc / sandboxPath / hydrateSandboxMedia）、
 //       编辑预览片段、choice / chart 围栏、代码高亮与 KaTeX、markdown-it 引擎（getMd）、renderMarkdown 及其围栏/行内码保护、
@@ -65,12 +66,11 @@ export const headingSlug = (text) => {
   return s || 'section';
 };
 // Changed-lines preview HTML for static/export consumers; live UI uses stable DOM patches.
+// 2026-11：编辑窗口只留一句最必要的话（+n/-m 行，仅显示改动）。模式名、「来自已落盘文件」、
+// 「预览，尚未写入」、「x 字符」都在重复用户已经知道的事 —— 标题栏塞满小字反而更难读。
 export const editPreviewMeta = (preview) => [
-  preview.modeLabel,
-  preview.added != null ? `+${preview.added} / -${preview.removed} 行 · 仅显示改动` : '差异不可用',
-  preview.chars ? `${preview.chars} ${preview.unit || '字符'}` : '',
-  preview.fromDisk ? '来自已落盘文件' : '',
-  preview.provisional ? '预览，尚未写入' : '',
+  preview.added != null ? messageLocaleText(`+${preview.added} / -${preview.removed} 行`, `+${preview.added} / -${preview.removed} lines`) : messageLocaleText('差异不可用', 'diff unavailable'),
+  preview.provisional ? messageLocaleText('尚未写入', 'not written yet') : '',
 ].filter(Boolean).join(' · ');
 export const editPreviewFoot = (preview) => preview.writes > 1
   ? `本轮对该路径写入 ${preview.samePathWrites} 次${preview.paths.length > 1 ? `，共涉及 ${preview.paths.length} 个文件` : ''}`
@@ -86,8 +86,9 @@ export function renderMarkdownInline(src) {
   return t;
 }
 const parseChoiceOpts = choiceOptions;
-const peelChoices = extractChoices;
-const choiceHtml = (blocks) => {
+// 2026-11：正文里的 `:::choice` 内置语法已取消。选择框只由 ask_choice 工具生成，
+// 复用同一套 DOM（choiceBoxHtml），模型写这种语法时按普通文本渲染。
+export const choiceBoxHtml = (blocks) => {
   const list = (Array.isArray(blocks) ? blocks : [blocks]).filter(Boolean);
   const safe = list.length ? list : [{ title: '请选择', body: '' }];
   const count = safe.length;
@@ -256,7 +257,25 @@ export function renderAttachments(atts) {
     // 其它格式：按类型的卡片图标（附件卡片规则见 file-card.js）
     return `<span class="att-card${a.stripped ? ' is-off' : ''}" title="${esc(a.name)}">${fileCardIconHtml(a, { safeImgSrc, esc })}<span class="att-card-meta"><span class="att-card-name mono">${esc(a.name)}</span><span class="att-card-size">${a.stripped ? '内容已省略' : fmtSize(a.size)}</span></span></span>`;
   }).join('');
-  return `<div class="att-row">${items}</div>`;
+  // 敏感媒体自动打码：附件本身已换成马赛克版本，这里只补一句说明（打了哪里、几处）
+  const censored = (atts || []).filter((a) => a && a.redacted && a.redacted.count);
+  const total = censored.reduce((n, a) => n + a.redacted.count, 0);
+  const where = (lang) => [...new Set(censored.flatMap((a) => a.redacted.parts || []))]
+    .map((k) => partLabel(k))
+    .join(lang === 'zh' || lang === 'ja' ? '、' : ', ');
+  const hasVideo = censored.some((a) => a.redacted && a.redacted.video);
+  const note = censored.length
+    ? `<div class="att-redact-note">◼ ${esc(hasVideo
+        ? messageLocaleText(
+          `视频已逐帧打码 ${total} 处（${where('zh')}）· 原片未上传`,
+          `Video censored frame by frame, ${total} region(s) (${where('en')}) · original not uploaded`,
+        )
+        : messageLocaleText(
+          `已自动打码 ${total} 处（${where('zh')}）· 原图未上传`,
+          `${total} region(s) auto-censored (${where('en')}) · original not uploaded`,
+        ))}</div>`
+    : '';
+  return `<div class="att-row">${items}</div>${note}`;
 }
 
 const LANG_ALIAS = {
@@ -804,8 +823,7 @@ export function renderMarkdown(src, options = {}) {
     return `\uE000FILE${fileCards.length - 1}\uE000`;
   });
 
-  const peeled = peelChoices(t);
-  t = peeled.rest;
+  const peeled = { rest: t, groups: [] };
   // 模型有时会把块结束符写成 `:::>`（紧接着引用块的 > 警告标记连在同一行），
   // 把这一行拆成 `:::` 单独一行 + 后面的引用块内容（防止所有 `:::xxx` 块匹配失败 → 不渲染）。
   t = t.replace(/^:::(>[^\n]*)$/gm, (_, tail) => `:::\n${tail.startsWith('>') ? tail : `>${tail.replace(/^>/, '')}`}`);
@@ -1013,7 +1031,7 @@ export function renderMarkdown(src, options = {}) {
       .replace(/<p>\s*\uE000FXB(\d+)\uE000\s*<\/p>/g, fxAt)
       .replace(/\uE000FXB(\d+)\uE000/g, fxAt)
       .replace(/\uE000IC(\d+)\uE000/g, (_, i) => `<code>${esc(inlineCodes[+i] ?? '')}</code>`);
-    out = out.replace(/<p>\s*\uE000CHOICE(\d+)\uE000\s*<\/p>/g, (_, i) => choiceHtml(peeled.groups[+i] || [])).replace(/\uE000CHOICE(\d+)\uE000/g, (_, i) => choiceHtml(peeled.groups[+i] || []));
+    // 工具生成的选择框由 ui.js 注入（ask_choice），正文不再产生占位符
     return out;
   };
 

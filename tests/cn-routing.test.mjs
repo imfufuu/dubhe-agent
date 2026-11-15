@@ -47,3 +47,44 @@ test('region switch restores last domestic model, then safe default when unavail
   assert.equal(state.model, '__smart_router__', 'smart router remains selected');
   dom.window.close();
 });
+
+test('.cn 线路下识图与音视频下拉不出现国外多模态模型（网关实测 403 region_restricted）', async () => {
+  const dom = new JSDOM(readFileSync(new URL('../app.html', import.meta.url), 'utf8'), { url: 'https://dubhe.test/app.html', pretendToBeVisual: true });
+  const { window } = dom;
+  for (const key of ['window','document','localStorage','HTMLElement','Element','Node','Event','CustomEvent','MouseEvent','navigator']) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: window[key] });
+  const { mountSettings, openSettingsModal, closeSettingsModal } = await import('../js/settings.js');
+  const subscribers = [];
+  const store = {
+    state: { gatewayId: 'teamorouter', apiKey: '', gatewayKeys: {}, gatewayBaseUrls: {}, modelsByGateway: {}, modelsFetchedAtByGateway: {}, manualModelsByGateway: {}, models: [], model: 'deepseek-flash',
+      sessions: [], imageModel: 'gpt-image-2', settings: { theme: 'light', contentModeration: true, visionModel: 'gemini-3.8-flash', videoModel: 'gemini-3.8-flash', audioModel: 'gemini-3.8-flash' } },
+    notify() { for (const cb of subscribers) cb(); }, subscribe(cb) { subscribers.push(cb); return () => {}; },
+  };
+  setGatewayBase(GATEWAY_GLOBAL);
+  mountSettings(store);
+  openSettingsModal({ store });   // 下拉在打开设置面板时构建；之后靠 store.notify() 重算
+  const $ = (sel) => window.document.querySelector(sel);
+  const ids = (sel) => [...$(sel).options].map((o) => o.value).filter(Boolean);
+  const sync = () => store.notify();
+
+  sync();
+  assert.ok(ids('#set-vision-model').some((id) => id.startsWith('gemini')), '.com 上国外识图模型正常出现');
+  assert.ok(ids('#set-av-model').some((id) => id.startsWith('gemini')), '.com 上音视频模型正常出现');
+
+  setGatewayBase(GATEWAY_CN);
+  sync();
+  assert.equal(ids('#set-vision-model').some((id) => isCnUnavailableModel(GATEWAY_CN, id)), false, '.cn 上不显示 gemini / claude / gpt / grok');
+  assert.ok(ids('#set-vision-model').includes('deepseek-v4-flash-vision-exp'), '国产识图模型仍然可选');
+  assert.deepEqual(ids('#set-av-model'), [], '.cn 上音视频模型（全是 Gemini）一个都不显示');
+  const avOpt = $('#set-av-model').options[0];
+  assert.equal(avOpt.value, '');
+  assert.match(avOpt.textContent, /不可用|Unavailable/, '留一条说明占位，而不是空下拉');
+  assert.equal($('#set-av-model').value, '', '当前无法用的选择显示为待重选，不静默改成别的模型');
+
+  setGatewayBase(GATEWAY_GLOBAL);
+  sync();
+  assert.ok(ids('#set-av-model').some((id) => id.startsWith('gemini')), '切回 .com 后恢复');
+  // 面板打开时会排一个延迟 focus；先等它跑完再关窗口，否则会在测试结束后抛 null.focus。
+  closeSettingsModal();
+  await new Promise((r) => setTimeout(r, 200));
+  dom.window.close();
+});
