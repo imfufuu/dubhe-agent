@@ -202,6 +202,10 @@ html { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 #sandbox-panel { grid-area: panel; }
 .app > * { min-height: 0; min-width: 0; } /* 关键：解除 grid 子项 min-height:auto 导致的整页撑长 */
 .app:has(.sidebar.collapsed) { --sbw: 0px; }
+html[lang="de"] .app:not(:has(.sidebar.collapsed)),
+html[lang="ru"] .app:not(:has(.sidebar.collapsed)),
+html[lang="es"] .app:not(:has(.sidebar.collapsed)),
+html[lang="fr"] .app:not(:has(.sidebar.collapsed)) { --sbw: 296px; }
 .app:has(#sandbox-panel.collapsed) { --pnw: 0px; }
 
 /* 侧栏展开把手：放进顶栏文档流，避免 fixed 盖住「本轮」耗时 / 移动端「思考」胶囊 */

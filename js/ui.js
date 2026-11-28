@@ -1162,7 +1162,23 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
     const anyRunning = children.some((chip) => chip.classList.contains('running'));
     const autoOpen = getBusy() && !allDone && !cancelled;
     // 第 28 条：跑完不立刻收起主菜单；标记 sticky 保持展开，等下一段正文到来再收（collapseStickyToolMenus）。
-    if (allDone && !cancelled && getBusy() && fold._userToggle == null) fold.dataset.sticky = '1';
+    const hasNextOutput = (() => {
+      const msgEl = fold.closest('.msg');
+      if (!msgEl) return false;
+      let cur = fold.nextElementSibling;
+      while (cur) {
+        if (!cur.classList.contains('ran-commands') && cur.offsetParent !== null) return true;
+        cur = cur.nextElementSibling;
+      }
+      let nextMsg = msgEl.nextElementSibling;
+      while (nextMsg) {
+        if (nextMsg.classList.contains('msg')) return true;
+        nextMsg = nextMsg.nextElementSibling;
+      }
+      return false;
+    })();
+    if (allDone && !cancelled && getBusy() && fold._userToggle == null && !hasNextOutput) fold.dataset.sticky = '1';
+    if (hasNextOutput && fold._userToggle == null) delete fold.dataset.sticky;
     const label = $('.chip-name', fold);
     if (label) label.textContent = allDone ? (total === 1 ? 'Ran command' : `Ran commands ${total}`) : (total === 1 ? 'Running command' : `Running commands ${total}`);
     fold.classList.toggle('done', allDone);
@@ -2148,8 +2164,19 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
   let busyWaitMark = 0;   // 进入 busy 时的累计暂停值；等待确认/人机验证的时间不计入任务耗时
   let busyTimer = null;
   const stopBusyTicker = () => { if (busyTimer) { clearInterval(busyTimer); busyTimer = null; } };
+  let activeToolLabel = '';
+  const TOOL_STATUS_LABELS = {
+    generate_image: ['正在生成图像', 'Generating image'],
+    analyze_image: ['正在识图', 'Analyzing image'],
+    analyze_video: ['正在分析视频', 'Analyzing video'],
+    analyze_audio: ['正在分析音频', 'Analyzing audio'],
+    analyze_pdf: ['正在解析 PDF', 'Analyzing PDF'],
+    fetch_url: ['正在抓取网页', 'Fetching page'],
+    web_search: ['正在联网检索', 'Searching web'],
+    dispatch_subagent: ['正在委派子智能体', 'Running subagent'],
+  };
   function paintStatus(s) {
-    const baseLabel = statusLabel(s);
+    const baseLabel = (s === 'executing' && activeToolLabel) ? activeToolLabel : statusLabel(s);
     const label = [...confirmNodes.values()].some(n => !n.classList.contains('resolved')) ? t('等待执行权限确认') : (taskClockPauseReason() === 'human' ? t('等待人机验证') : baseLabel);
     statusText.innerHTML = `${esc(label)}${DOTS}<span class="selapsed mono"></span>`;
     paintElapsed();
