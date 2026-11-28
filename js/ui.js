@@ -1379,26 +1379,13 @@ const MEM_EMPTY_ART = `<svg class="files-empty-art mem-empty-art" viewBox="0 0 1
         reason.setAttribute('aria-controls', `reason-detail-${owner.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
         wrap.insertBefore(reason, body);
       }
-      // 标签统一由 thinking-labels.js 组装：进行中 Thinking… · 档位 · 用时，结束 Thought for {时长} · 档位
-      // 档位：消息上没存 reasoningLevel（老会话 / 委派轮 / 自动档）时依次回落到 reasoningState 与当前设置，
-      // 保证「Thought for 8 seconds」后面永远有分级，而不是时有时无。
-      const tierId = (() => {
-        const own = String(m.reasoningLevel || '').toLowerCase();
-        if (own && own !== 'off') return own;
-        const state = String(m.reasoningState || '').toLowerCase();
-        if (state && state !== 'off') return state;
-        return store.state.settings?.thinking === false ? '' : String(store.state.settings?.reasoningLevel || '');
-      })();
-      const tierText = tierId ? reasoningLevelI18nLabel(tierId) : '';
       const chipLabel = thinkingChipLabel({ running: thinkRunning, ms: m.reasoningMs, levelLabel: '', spanText: m.reasoningMs ? fmtSpan(m.reasoningMs) : '' });
       const nameEl = $('.chip-name', reason);
       const stateEl = $('.chip-state', reason);
       if (nameEl) nameEl.textContent = chipLabel.title;
       if (stateEl) {
         const span = thinkRunning ? (chipLabel.state || '') : '';
-        const tierHtml = tierText ? `<span class="think-tier" data-tier="${esc(tierId)}">${esc(tierText)}</span>` : '';
-        const spanHtml = span ? `<span class="think-span">${esc(span)}</span>` : '';
-        const html = `${tierHtml}${tierHtml && spanHtml ? '<span class="think-dot">·</span>' : ''}${spanHtml}`;
+        const html = span ? `<span class="think-span">${esc(span)}</span>` : '';
         if (stateEl.dataset.html !== html) { stateEl.dataset.html = html; stateEl.innerHTML = html; }
       }
       const inner = $('.fold-inner', reason);

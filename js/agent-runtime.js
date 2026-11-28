@@ -31,13 +31,13 @@ export const TEMPERATURE_PRESETS = Object.freeze([
 ]);
 export const REASONING_LEVEL_CHOICES = Object.freeze([
   { id: 'inherit', zh: '跟随设置', en: 'Follow settings' },
-  { id: 'off', zh: '关闭思考', en: 'Off' },
-  { id: 'mini', zh: '极速', en: 'Mini' },
-  { id: 'low', zh: '轻量', en: 'Low' },
-  { id: 'medium', zh: '均衡', en: 'Medium' },
-  { id: 'high', zh: '深入', en: 'High' },
-  { id: 'max', zh: '可委派', en: 'Max' },
-  { id: 'ultra', zh: '多专家复核', en: 'Ultra' },
+  { id: 'off', zh: 'Off', en: 'Off' },
+  { id: 'mini', zh: 'Mini', en: 'Mini' },
+  { id: 'low', zh: 'Low', en: 'Low' },
+  { id: 'medium', zh: 'Medium', en: 'Medium' },
+  { id: 'high', zh: 'High', en: 'High' },
+  { id: 'max', zh: 'Max', en: 'Max' },
+  { id: 'ultra', zh: 'Ultra', en: 'Ultra' },
 ]);
 
 const MODE_IDS = new Set(TEMPERATURE_PRESETS.map((p) => p.id));

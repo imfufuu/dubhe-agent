@@ -2162,7 +2162,7 @@ html[data-motion="off"] .file-viewer.switching > :not(.file-viewer-head) { anima
 .md-align-center { text-align: center; }
 .md-align-right { text-align: right; }
 .md-align-center > *, .md-align-right > * { text-align: inherit; }
-.md-chart, .md-diagram { position: relative; margin: 12px 0; overflow: visible; }
+.md-chart, .md-diagram { position: relative; width: min(720px, 100%); max-width: 100%; margin: 12px 0; overflow: visible; }
 .md-chart-viewport, .md-diagram-viewport { width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
 .md-chart-expand {
   position: absolute; top: 9px; right: 9px; z-index: 3;
@@ -3828,7 +3828,7 @@ html[data-flags-ready="pending"] .md-flag::after {
 
 /* 品牌字：`DUBHE<i>AGENT</i>` 的斜体段原来紧贴前半段，渲染成 DUBHEAGENT；
    给 <i> 一点左间距，读作两个词。 */
-.logo-text i { margin-left: .34em; }
+.logo-text i { margin-left: 0; }
 
 /* ─── 2026-11 批次：思考档位徽标 / 工具化选择框容器 ───────────────────── */
 /* 思考 chip 右侧的档位：以前只是一个灰字，且和时长挤在一起读不出来；现在给一个低调的胶囊。 */

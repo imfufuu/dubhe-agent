@@ -38,8 +38,17 @@ export async function fetchRelay(url, init = {}) {
   if (!info || info.challenge !== 'turnstile' || !info.siteKey) return first;
   cached = null;
   const origin = new URL(url, globalThis.location ? globalThis.location.href : 'http://localhost').origin;
+  globalThis.__dubheTurnstileCancelled = false;
   const pass = await solveHumanChallenge({ origin, siteKey: info.siteKey, signal: init.signal });
-  if (!pass) return first;
+  if (!pass) {
+    if (globalThis.__dubheTurnstileCancelled) {
+      return new Response(JSON.stringify({
+        error: localeText('用户手动关闭了 Cloudflare 人机验证窗口；本轮请勿重试该工具，请直接向用户说明无法完成验证。', 'The user manually closed the Cloudflare captcha window; do not retry this tool this turn and inform the user.'),
+        cancelled: true,
+      }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+    }
+    return first;
+  }
   return fetch(url, withHumanPass(init, pass));
 }
 
@@ -168,14 +177,27 @@ export function solveHumanChallenge({ origin, siteKey, signal } = {}) {
       resumeTaskClock(PAUSE_REASON);
       resolve(value || '');
     };
-    cancel.addEventListener('click', () => { try { globalThis.dispatchEvent?.(new CustomEvent('dubhe:turnstile-cancelled')); } catch { /* noop */ } finish(''); });
+    cancel.addEventListener('click', () => {
+      globalThis.__dubheTurnstileCancelled = true;
+      try { globalThis.dispatchEvent?.(new CustomEvent('dubhe:turnstile-cancelled')); } catch { /* noop */ }
+      finish('');
+    });
     if (signal) signal.addEventListener('abort', () => finish(''), { once: true });
     document.body.appendChild(overlay);
 
-    const render = (attempt) => {
+    const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
+
+    const render = async (attempt) => {
       if (finished) return;
+      await nextFrame();
+      if (finished) return;
+      if (!globalThis.turnstile) {
+        await loadTurnstile();
+        if (finished) return;
+      }
       try { if (widgetId != null && globalThis.turnstile) globalThis.turnstile.remove(widgetId); } catch { /* noop */ }
-      widgetId = globalThis.turnstile.render(box, {
+      try {
+        widgetId = globalThis.turnstile.render(box, {
         sitekey: siteKey,
         theme: 'auto',
         callback: (token) => {
@@ -207,15 +229,27 @@ export function solveHumanChallenge({ origin, siteKey, signal } = {}) {
         },
         'expired-callback': () => { try { globalThis.turnstile.reset(widgetId); } catch { /* noop */ } },
       });
+      if (widgetId == null && attempt < RENDER_RETRY_DELAYS_MS.length) {
+        sleep(RENDER_RETRY_DELAYS_MS[attempt]).then(() => render(attempt + 1));
+      }
+      } catch (err) {
+        if (attempt < RENDER_RETRY_DELAYS_MS.length) {
+          sleep(RENDER_RETRY_DELAYS_MS[attempt]).then(() => render(attempt + 1));
+          return;
+        }
+        status.textContent = localeText('验证组件渲染失败，请点击「重新验证」。', 'Failed to render verification widget, please click Retry.');
+        retry.hidden = false;
+      }
     };
-    retry.addEventListener('click', () => { retry.hidden = true; status.textContent = ''; render(0); });
-
-    loadTurnstile().then(() => render(0)).catch((err) => {
+    const startRender = () => loadTurnstile().then(() => render(0)).catch((err) => {
       status.textContent = String(err && err.message) === 'turnstile-script-timeout'
         ? localeText('验证组件加载超时：请检查网络或安全软件后点「重新验证」。', 'The verification script timed out. Check the network or security software, then retry.')
         : localeText('无法加载验证组件：可能被隐私扩展或网络策略拦截。可换无痕窗口或关闭拦截后重试。', 'The verification script could not load. A privacy extension or network policy may be blocking it; try a private window or disable blockers.');
       retry.hidden = false;
     });
+    retry.addEventListener('click', () => { retry.hidden = true; status.textContent = ''; startRender(); });
+
+    startRender();
   });
   return pending;
 }
