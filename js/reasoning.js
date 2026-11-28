@@ -39,11 +39,11 @@ export function reasoningLevelLabel(v) {
   return LABELS[normalizeReasoningLevel(v)];
 }
 
-// 界面用档位名：中文用 HINTS（极速/轻量/均衡/深入/可委派/多专家复核），
-// 其余语言走 i18n 目录（此前界面上一直显示英文 Mini…Ultra，中文界面里特别突兀）。
+// 界面用档位名统一使用英文：Off / Mini / Low / Medium / High / Max / Ultra。
 export function reasoningLevelI18nLabel(v) {
+  if (String(v || '').toLowerCase() === 'off') return 'Off';
   const lv = normalizeReasoningLevel(v);
-  return t(HINTS[lv], {}, undefined) || LABELS[lv];
+  return LABELS[lv];
 }
 
 export function reasoningLevelHint(v) {
