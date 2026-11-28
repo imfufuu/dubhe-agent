@@ -9,6 +9,7 @@ export const PROVIDER_ICON = {
   Google:    { file: 'gemini.svg',    mono: false, word: false }, // Gemini 图标 2025
   DeepSeek:  { file: 'deepseek.svg',  mono: false, word: false }, // DeepSeek 鲸图标（品牌蓝）
   GLM:       { file: 'zhipu.svg',     mono: false, word: false }, // Z.ai（智谱）
+  Hunyuan:   { file: 'hunyuan.svg',   mono: false, word: false }, // 腾讯混元
   Kimi:      { file: 'kimi.svg',      mono: false, word: false }, // 用户上传的 Zonalogo.com SVG
   Doubao:    { file: 'doubao.svg',    mono: false, word: false }, // 用户上传的 Zonalogo.com SVG
   Qwen:      { file: 'qwen.svg',      mono: false, word: false }, // 用户指定的 Wikimedia Commons 方形图标

@@ -27,7 +27,7 @@ export const TEAMOROUTER_CONFIRMED_MODEL_IDS = Object.freeze([
   'glm-5.2', 'glm-5.3', 'glm-5.3-flash', 'glm-5.4',
   'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.5', 'gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra',
   'gpt-6.1-terra',
-  'gpt-6-astra', 'gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol', 'qwen4-max',
+  'gpt-6-astra', 'gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol', 'qwen4-max', 'hy4', 'hy4-flash',
   'grok-4.6', 'grok-4.7', 'kimi-k3', 'kimi-k3[1M]', 'kimi-k3.1-pro',
   'mimo-v2.6-flash', 'mimo-v2.6-pro',
   'minimax-m3.1-flash',

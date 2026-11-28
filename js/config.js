@@ -332,6 +332,7 @@ export function providerOf(modelId) {
   if (m.startsWith('grok') || m === 'latest') return 'Grok';
   if (m.startsWith('doubao') || m.startsWith('seed-')) return 'Doubao';
   if (m.startsWith('qwen')) return 'Qwen';
+  if (m.startsWith('hy') || m.startsWith('hunyuan')) return 'Hunyuan';
   if (m.startsWith('minimax')) return 'MiniMax';
   if (m.startsWith('mimo')) return 'Xiaomi';
   return '其他';
