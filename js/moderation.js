@@ -70,7 +70,7 @@ const TIMEOUTS = Object.freeze({
   imageFetch: 10000,
   imageClassify: 15000,   // 299 输入比 224 重约 2.5 倍；手机 WebGL 实测仍在 1–2s 内
   remoteReview: REMOTE_IMAGE_REVIEW_TIMEOUT_MS,
-  nudityModel: 45000,
+  nudityModel: 120000,
   nudityDetect: 12000,
 });
 
