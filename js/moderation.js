@@ -1172,7 +1172,8 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
   if (redactSensitive) {
     const redactable = perImage.filter((x) => x.blocked && x.nudityBlocked && x.boxes.length && !x.fromVideo);
     const stubborn = perImage.filter((x) => x.blocked && (!x.nudityBlocked || !x.boxes.length || x.fromVideo));
-    if (!out.blocked && redactable.length && !stubborn.length) {
+    if (redactable.length && !stubborn.length) {
+      out.blocked = false;
       out.redacted = true;
       out.redactions = redactable.map(({ name, frameIndex, videoName, boxes }) => ({ name, frameIndex, videoName, fromVideo: false, boxes }));
       out.categories = [...new Set([...(out.categories || []), 'nudity_redacted'])];
@@ -1182,7 +1183,8 @@ export async function moderateImages({ attachments = [], text = '', signal, apiK
     }
   }
   // 视频打码计划一并回传（图片侧没计划时也要带上）
-  if (!out.blocked && videoRedactions.length) {
+  if (redactSensitive && videoRedactions.length) {
+    out.blocked = false;
     out.redacted = true;
     out.redactions = [...(out.redactions || []), ...videoRedactions];
     out.categories = [...new Set([...(out.categories || []), 'nudity_redacted'])];

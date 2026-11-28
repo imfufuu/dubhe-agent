@@ -613,7 +613,8 @@ function rateEstimateLabel(kind, input, output, extras = '', language = getLangu
 export function priceBadgeFor(modelId, { fastMode = false, language = getLanguage(), gatewayId = '' } = {}) {
   const p = getModelPricing(modelId, { gatewayId });
   if (!p) return '';
-  if (p.mode === 'neurons' || p.mode === 'local') return ''; // Workers AI / 本地模型不计价
+  if (p.mode === 'local') return ''; // 本地模型不计价
+  if (p.mode === 'neurons') return '$0.011/1k Neurons';
 
   if (p.kind === 'vision') return `${language === 'en' ? 'Vision' : '识图'} ${formatRate(p.input, language)}/${formatRate(p.output, language)} /M`;
   if (p.kind === 'image') {

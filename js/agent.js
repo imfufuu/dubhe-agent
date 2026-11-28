@@ -446,13 +446,9 @@ export function createAgent(store, hooks = {}) {
     if (nexusState) nexusState.profile = execProfile;
 
     const recallT0 = Date.now();
-    const shouldRecallNow = !execProfile.fastPath
-      && (iteration === 1 || execProfile.escalated)
-      && shouldTriggerSessionRecall(userText)
-      && Array.isArray(store.state.sessions);
-    const recallHits = shouldRecallNow
-      ? searchCrossSessionMemory(store.state.sessions, userText, { excludeSessionId: store.state.activeSessionId })
-      : [];
+    // 严格隔离各对话上下文：禁止自动跨对话检索并注入其他会话内容，防止空对话或新对话被历史会话污染。
+    const shouldRecallNow = false;
+    const recallHits = [];
     const skillBodyNote = selectSkillBodies(effectivePlan, userText, store.state.learnedSkills);
     const matchedSkillIds = skillBodyNote
       ? [...skillBodyNote.matchAll(/## (?:Skill|Learned skill):\s*([^\n\r]+)/g)].map((m) => m[1].trim())

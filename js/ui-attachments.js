@@ -168,6 +168,7 @@ export function installAttachments({ composer, toast, safeImgSrc, fmtSize, onCha
     if (onChange) onChange();
   }
   async function addFiles(fileList) {
+    const beforeCount = pending.length;
     const files = [...(fileList || [])];
     if (!files.length) return;
     if (chatMode) return addTextOnlyFiles(files);
@@ -305,6 +306,8 @@ export function installAttachments({ composer, toast, safeImgSrc, fmtSize, onCha
         }
       } catch (err) { toast(err.message, 'err'); }
     }
+    const addedCount = pending.length - beforeCount;
+    if (addedCount > 0) toast(localeText(`${addedCount} 个文件已复制到沙箱`, `${addedCount} file${addedCount > 1 ? 's' : ''} copied to sandbox`), 'ok', 2600);
     renderAttachChips();
   }
 

@@ -21,13 +21,13 @@ export const TEAMOROUTER_CONFIRMED_MODEL_IDS = Object.freeze([
   'deepseek-flash-free', 'deepseek-v4-flash-free', 'glm-5.3-flash-free',
   'deepseek-flash', 'deepseek-flash-1017', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp', 'deepseek-v4-pro', 'deepseek-v4-pro-260425',
   'doubao-seed-2.0-lite', 'doubao-seed-2.1-lite', 'doubao-seed-2.1-pro',
-  // Gemini 4 家族（Hydrogen / Carbon / Argon）排在同代 3.x Flash 之前：新一代模型优先展示。
-  'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-4-argon',
+  // Gemini 4 家族（Hydrogen / Carbon / Argon / Neon）排在同代 3.x Flash 之前：新一代模型优先展示。
+  'gemini-4-hydrogen', 'gemini-4-hydrogen-free', 'gemini-4-carbon', 'gemini-4-argon', 'gemini-4-neon',
   'gemini-3.1-pro-preview', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash',
-  'glm-5.2', 'glm-5.3', 'glm-5.3-flash',
+  'glm-5.2', 'glm-5.3', 'glm-5.3-flash', 'glm-5.4',
   'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.5', 'gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra',
   'gpt-6.1-terra',
-  'gpt-6-astra', 'gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-sol',
+  'gpt-6-astra', 'gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol', 'qwen4-max',
   'grok-4.6', 'grok-4.7', 'kimi-k3', 'kimi-k3[1M]', 'kimi-k3.1-pro',
   'mimo-v2.6-flash', 'mimo-v2.6-pro',
   'minimax-m3.1-flash',
