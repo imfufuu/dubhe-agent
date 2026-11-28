@@ -11,6 +11,7 @@ import { tokenBreakdown, formatTokBreak } from './commands.js';
 import { priceBadgeFor, formatCcy } from './pricing.js';
 import { modelDisplayName } from './smartrouter.js?v=2026.10.25.1';
 import { onLanguageChange, text as localeText } from './locale.js';
+import { t } from './i18n.js?v=2026.10.25.1';
 import { onCurrencyChange } from './currency.js';
 
 export function installPopovers({ store }) {

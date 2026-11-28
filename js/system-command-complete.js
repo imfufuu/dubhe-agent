@@ -19,6 +19,7 @@ export const SYSTEM_COMMAND_SPECS = Object.freeze([
   { name: 'p2', usage: '/p2 [report|policy|fault|exp]', args: ['report', 'policy', 'fault', 'exp'], zh: '策略 / 指标 / 审计 / 故障 / 实验', en: 'policy, metrics, audit, faults, experiments' },
   { name: 'guard', usage: '/guard observe|strict|strict-l2', args: ['observe', 'strict', 'strict-l2'], zh: '高风险操作确认档位', en: 'confirmation level for high-risk actions' },
   { name: 'resume', usage: '/resume', zh: '查看断点续跑计划', en: 'view the resume plan' },
+  { name: 'audit', usage: '/audit [路径]', zh: '调试审核当前上传或沙箱文件', en: 'debug moderation on uploaded or sandbox files' },
 ]);
 
 // 别名：输入时也能匹配（与 handleSystemCommand 中的 'environment' 分支一致）
