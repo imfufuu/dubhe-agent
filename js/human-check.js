@@ -196,6 +196,9 @@ export function solveHumanChallenge({ origin, siteKey, signal } = {}) {
         if (finished) return;
       }
       try { if (widgetId != null && globalThis.turnstile) globalThis.turnstile.remove(widgetId); } catch { /* noop */ }
+      box.innerHTML = '';
+      await nextFrame();
+      if (finished) return;
       try {
         widgetId = globalThis.turnstile.render(box, {
         sitekey: siteKey,
@@ -231,6 +234,14 @@ export function solveHumanChallenge({ origin, siteKey, signal } = {}) {
       });
       if (widgetId == null && attempt < RENDER_RETRY_DELAYS_MS.length) {
         sleep(RENDER_RETRY_DELAYS_MS[attempt]).then(() => render(attempt + 1));
+      } else if (widgetId != null && attempt === 0) {
+        setTimeout(() => {
+          if (finished) return;
+          const frame = box.querySelector('iframe');
+          if (!frame || frame.getBoundingClientRect().height === 0) {
+            render(1);
+          }
+        }, 4000);
       }
       } catch (err) {
         if (attempt < RENDER_RETRY_DELAYS_MS.length) {

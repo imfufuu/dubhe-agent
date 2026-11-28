@@ -38,6 +38,7 @@ export function installSystemCommands({ store, agent, toast, inSystem, isSystemI
         localeText('/p2 [report|policy|fault|exp] —— P2（v2.5）：策略版本 / 统一指标 / 审计三层目标 / 故障注入 / 策略实验', '/p2 [report|policy|fault|exp] — P2 (v2.5): policy version, unified metrics, three audit targets, fault injection, policy experiments'),
         localeText('/guard observe|strict|strict-l2 —— 执行内核高风险确认档位（L3 / L2+L3 是否需人工确认）', '/guard observe|strict|strict-l2 — confirmation level for high-risk actions (whether L3 / L2+L3 need manual confirmation)'),
         localeText('/resume —— 查看断点续跑计划（未完成步骤 / 需先核验的产物 / 是否需重新确认）', '/resume — view the resume plan (unfinished steps, artifacts to verify, whether re-confirmation is needed)'),
+        localeText('/audit [路径] —— 调试审核当前上传或沙箱中的媒体文件', '/audit [path] — debug moderation on uploaded or sandbox media files'),
         localeText('提示：模型菜单搜索 /system 可回到本识别器', 'Tip: search /system in the model menu to return to this channel'),
       ].join('\n');
     } else if (name === 'debug') {
@@ -140,6 +141,26 @@ export function installSystemCommands({ store, agent, toast, inSystem, isSystemI
         } catch (e) { lines.push(localeText(`（实验汇总失败：${e.message}）`, `(experiment summary failed: ${e.message})`)); }
       }
       out = lines.join('\n');
+    } else if (name === 'audit') {
+      const target = String(arg || '').trim();
+      const s = store.activeSession();
+      const fsFiles = (s && s.files) ? Object.entries(s.files) : [];
+      const media = fsFiles.filter(([p, v]) => (!target || p.includes(target)) && typeof v === 'string' && v.startsWith('data:image/'));
+      if (!media.length) {
+        reply = localeText('未找到可审核的图片文件（可先上传图片或指定路径，如 /audit uploads/）。', 'No image files found to audit (upload an image first or pass a path, e.g. /audit uploads/).');
+      } else {
+        const { moderateImages } = await import('./moderation.js');
+        const items = media.slice(0, 5).map(([p, dataUrl]) => ({ name: p, dataUrl }));
+        const res = await moderateImages(items, { redactSensitive: true });
+        reply = JSON.stringify({
+          audited: items.map((x) => x.name),
+          blocked: !!res?.blocked,
+          redacted: !!res?.redacted,
+          score: res?.score ?? 0,
+          categories: res?.categories || [],
+          redactionsCount: Array.isArray(res?.redactions) ? res.redactions.length : 0,
+        }, null, 2);
+      }
     } else if (name === 'resume') {
       let plan = null;
       try { plan = agent && agent.getResumePlan ? agent.getResumePlan() : null; } catch { plan = null; }
