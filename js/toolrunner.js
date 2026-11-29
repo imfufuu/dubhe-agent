@@ -1,5 +1,5 @@
 import { effectiveModeration } from './ui-moderation-setting.js';
-import { GROK_SENSITIVE_VISION_MODEL } from './config.js?v=2026.10.25.1';
+import { GROK_SENSITIVE_VISION_MODEL, VISION_MODE_NATIVE } from './config.js?v=2026.10.25.1';
 import { DEFAULT_GATEWAY_ID } from './gateway-registry.js?v=2026.10.25.1';
 import { createProjectFS } from './project-store.js';
 import { createEffectJournal, requiresEffectJournal } from './effect-journal.js';
@@ -210,8 +210,12 @@ export function planToolWaves(calls) {
 export function createToolRunner({ store, emit, getFs, runSubagent } = {}) {
   function toolCtxFor(call, turn, exec = null) {
     const fs = getFs();
+    // 敏感识图授权：手动选 grok-4.7，或原生模式且当前对话模型就是 grok-4.7（原生必须同样过这道闸）。
+    // 每次调用现读 settings —— 「现场授权」语义（关掉审核/撤风险确认后下一次调用即失效）
+    const visionSelection = () => String(store.state.settings.visionModel || '').trim();
+    const nativeGrok = () => visionSelection() === VISION_MODE_NATIVE && String(turn.model || '').trim() === GROK_SENSITIVE_VISION_MODEL;
     const canUseSensitiveVision = () => !effectiveModeration(store.state.settings)
-      && store.state.settings.visionModel === GROK_SENSITIVE_VISION_MODEL
+      && (visionSelection() === GROK_SENSITIVE_VISION_MODEL || nativeGrok())
       && (store.state.gatewayId || DEFAULT_GATEWAY_ID) === (turn.gatewayId || DEFAULT_GATEWAY_ID);
     if (exec && !(exec.toolLibrarySearchResults instanceof Set)) exec.toolLibrarySearchResults = new Set();
     captureEditPreviewBase(call, call.args?.scope === 'project' ? createProjectFS(store) : fs, { refresh: true });
@@ -480,7 +484,7 @@ export function createToolRunner({ store, emit, getFs, runSubagent } = {}) {
 
       // Cloudflare vision POSTs consume Neurons: never automatically replay an
       // ambiguous outcome, including after refresh. Pure local OCR stays pure.
-      if ((turn.gatewayId === 'cloudflare' || turn.visionModel === GROK_SENSITIVE_VISION_MODEL) && ['analyze_image', 'analyze_svg', 'analyze_pdf'].includes(call.name) && pre.contract?.external) {
+      if ((turn.gatewayId === 'cloudflare' || turn.visionModel === GROK_SENSITIVE_VISION_MODEL || (turn.visionModel === VISION_MODE_NATIVE && String(turn.model || '').trim() === GROK_SENSITIVE_VISION_MODEL)) && ['analyze_image', 'analyze_svg', 'analyze_pdf'].includes(call.name) && pre.contract?.external) {
         pre.contract = { ...pre.contract, idempotent: false, retryPolicy: 'never' };
       }
       const risk = classifyToolRisk({ name: call.name, args: checkedArgs, contract: pre.contract, fs, userText: exec.execCtx.userIntent });

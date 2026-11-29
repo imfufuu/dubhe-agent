@@ -1849,6 +1849,7 @@ html[data-motion="off"] .file-viewer.switching > :not(.file-viewer-head) { anima
 .set-lbl { flex: 1; min-width: 0; }
 .set-title { font-size: var(--ui-fs-13_5px, 13.5px); font-weight: 600; color: var(--fg); }
 .set-sub { font-size: var(--ui-fs-11_5px, 11.5px); color: var(--fg-3); margin-top: 2px; line-height: 1.4; }
+.set-sub-dim { color: var(--fg-3); opacity: .78; font-size: var(--ui-fs-10_5px, 10.5px); }
 .set-ctl { flex: 0 0 auto; }
 .user-salutation-row { align-items: flex-start; }
 .user-salutation-control { display: flex; align-items: center; gap: 7px; min-width: 0; width: 230px; max-width: 100%; box-sizing: border-box; }

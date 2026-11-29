@@ -199,6 +199,11 @@ export function resolveImageVariant(familyOrModel, { style = 'auto', resolution 
 // 设置页只给几个「有特点」的选项——便宜 / 均衡 / 效果好——避免 40 多个模型全摆上去让人选不动。
 // 视频档位只收录 2026-10-06 用 11.5s 测试视频在网关实测能真正收到视频（usage 含 VIDEO modality）的模型；
 // Claude / GPT / DeepSeek / GLM / Kimi / Grok 经网关要么剥掉视频部件、要么上游 400，不列入。
+// 识图模式哨兵：存进 settings.visionModel。
+// - 'native'（原生）：识图工具直接调用当前对话的实际文本模型（智能路由已逐轮解析成真实 ID），不钳制到内置档位；
+// - 其它非空字符串（手动）：任意模型 ID，原样发送给当前网关（网关/上游是否支持由上游判定，错误原样回到工具结果）。
+export const VISION_MODE_NATIVE = 'native';
+export const VISION_CUSTOM_ID_RE = /^@?[a-z0-9][a-z0-9._:@/[\]-]{0,127}$/i;
 export const GROK_SENSITIVE_VISION_MODEL = 'grok-4.7';
 export const VISION_MODELS = [
   { id: GROK_SENSITIVE_VISION_MODEL, label: 'Grok 4.7', tag: '热门', tagEn: 'Popular', note: '通过当前支持的网关上传图片并按量计费；服务商政策仍适用，不保证处理所有内容', noteEn: 'Images are sent to the selected supported gateway and billed; provider policies still apply, and acceptance is not guaranteed' },
@@ -221,8 +226,16 @@ export const AUDIO_MODELS = VIDEO_MODELS.map(m => ({ ...m, note: '音频使用 f
 export const DEFAULT_AUDIO_MODEL = DEFAULT_VIDEO_MODEL;
 export function resolveAudioModel(id) { return AUDIO_MODELS.some(m => m.id === id) ? id : DEFAULT_AUDIO_MODEL; }
 
-export function resolveVisionModel(id) {
-  return VISION_MODELS.some((m) => m.id === id) ? id : DEFAULT_VISION_MODEL;
+// 原生：换成当前对话模型（由调用方传 nativeModel，即本轮实际选型）；原生不可用（缺上下文）时退回内置默认识图模型。
+// 手动：任意模型 ID 原样透传，不再钳制到内置目录（目录档位只是推荐，不是白名单）。
+export function resolveVisionModel(id, { nativeModel } = {}) {
+  const v = String(id ?? '').trim();
+  if (v === VISION_MODE_NATIVE) {
+    const n = String(nativeModel ?? '').trim();
+    // 未解析的智能路由标记 / 嵌套哨兵都不能当识图模型
+    return n && n !== VISION_MODE_NATIVE && n !== SMART_ROUTER_ID ? n : DEFAULT_VISION_MODEL;
+  }
+  return v || DEFAULT_VISION_MODEL;
 }
 export function resolveVideoModel(id) {
   return VIDEO_MODELS.some((m) => m.id === id) ? id : DEFAULT_VIDEO_MODEL;

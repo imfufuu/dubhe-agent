@@ -14,7 +14,7 @@ import { getLanguage, onLanguageChange } from './locale.js';
 import { VIDEO_GEN_MENU, resolveVideoGenModel, videoMenuIdOf } from './video-gen.js';
 import { JEV_MODEL, JEV_VERSIONS, setActiveJevModel } from './jev.js';
 // 设置弹窗：API Key / 中继地址 / 主题 / 字号 / 沙箱 / 联网 / 快速 / 思考 / 识图·音视频解析模型 / 清空数据 / 关于
-import { APP_RELEASE, APP_VERSION, STORAGE_KEY, VISION_MODELS, GROK_SENSITIVE_VISION_MODEL, VIDEO_MODELS, IMAGE_MODELS, IMAGE_FAMILIES, imageFamilyOf, DEFAULT_IMAGE_MODEL, isImageGenModel, isImageGenSelection, imageModelLabel, resolveVisionModel, resolveVideoModel } from './config.js?v=2026.10.25.1';
+import { APP_RELEASE, APP_VERSION, STORAGE_KEY, VISION_MODELS, GROK_SENSITIVE_VISION_MODEL, VIDEO_MODELS, IMAGE_MODELS, IMAGE_FAMILIES, imageFamilyOf, DEFAULT_IMAGE_MODEL, isImageGenModel, isImageGenSelection, imageModelLabel, resolveVisionModel, resolveVideoModel, VISION_MODE_NATIVE, VISION_CUSTOM_ID_RE, SMART_ROUTER_ID, DEFAULT_VISION_MODEL } from './config.js?v=2026.10.25.1';
 import { DEFAULT_GATEWAY_ID, getGateway, validateGatewayApiKey, validateGatewayBaseUrl, gatewayModelListLabel, defaultModelForGateway } from './gateway-registry.js?v=2026.10.25.1';
 import { gatewayBase, GATEWAY_CN } from './endpoint.js';
 import { isCnUnavailableModel } from './api.js?v=2026.10.25.1';
@@ -259,13 +259,25 @@ function syncMultimodalSelects(store) {
   const settings = (store && store.state && store.state.settings) || {};
   const vision = resolveVisionModel(settings.visionModel);
   const gatewayId = store?.state?.gatewayId || DEFAULT_GATEWAY_ID;
+  const storedVision = String(settings.visionModel ?? '').trim();
+  const nativeMode = storedVision === VISION_MODE_NATIVE;
+  // 「自定义模型 ID」与内置档位同屏：内置下拉只放推荐档位，任意其他模型从自定义输入框原样透传。
   const grokAllowed = !effectiveModeration(settings) && (gatewayId === 'grok' || (gatewayId === DEFAULT_GATEWAY_ID && gatewayBase() !== GATEWAY_CN));
   // .cn 节点会按地区拒绝国外多模态模型（实测 403 model_region_restricted：gemini / claude / gpt / grok 全部拒），
   // 所以这里直接不展示它们——不让人选到一个必然失败的模型。
   const cnLine = gatewayId === DEFAULT_GATEWAY_ID && gatewayBase() === GATEWAY_CN;
   const regionOk = (id) => !cnLine || !isCnUnavailableModel(GATEWAY_CN, id);
   const visionOptions = VISION_MODELS.filter(m => (m.id !== GROK_SENSITIVE_VISION_MODEL || grokAllowed) && regionOk(m.id));
-  if (!visionOptions.some(m => m.id === vision)) visionOptions.unshift({ id: '', label: localeText('当前识图选项不可用，请重新选择', 'Selected vision model unavailable'), tag: localeText('未发送', 'Not sent'), note: localeText('请在当前网关选择可用模型', 'Pick an available model on the current gateway'), tagEn: 'Not sent', noteEn: 'Choose a compatible vision model' });
+  // 自定义 ID：不在目录里 → 下拉给一条「自定义模型：<id>」占位（显示在下拉里），而不是误报「不可用」；
+  // 区域/审核导致的缺席仍按「请重新选择」提示。
+  const regionHidden = !!storedVision && !nativeMode && cnLine && isCnUnavailableModel(GATEWAY_CN, storedVision);
+  const grokHidden = storedVision === GROK_SENSITIVE_VISION_MODEL && !grokAllowed;
+  const customVisionId = storedVision && !nativeMode && !visionOptions.some(m => m.id === storedVision) && !regionHidden && !grokHidden ? storedVision : '';
+  if (!visionOptions.some(m => m.id === vision)) {
+    visionOptions.unshift(customVisionId
+      ? { id: '', label: localeText(`自定义模型：${customVisionId}`, `Custom model: ${customVisionId}`), tag: localeText('自定义', 'Custom'), note: localeText('该 ID 不在内置档位里，将原样发送给当前网关', 'Not in the built-in list; sent verbatim to the current gateway'), tagEn: 'Custom', noteEn: 'Sent verbatim to the current gateway' }
+      : { id: '', label: localeText('当前识图选项不可用，请重新选择', 'Selected vision model unavailable'), tag: localeText('未发送', 'Not sent'), note: localeText('请在当前网关选择可用模型', 'Pick an available model on the current gateway'), tagEn: 'Not sent', noteEn: 'Choose a compatible vision model' });
+  }
   // 音视频解析模型已合并为一个设置：videoModel 为存档主键，audioModel 与其保持同值（兼容旧快照与工具 ctx）
   const av = resolveVideoModel(settings.videoModel || settings.audioModel);
   // .cn 线路下视频/音频识别模型全部是国外 Gemini，可用列表会清空 → 给一条说明占位，并把当前值显示为「不可用」
@@ -282,14 +294,41 @@ function syncMultimodalSelects(store) {
   const imageFamilies = IMAGE_FAMILIES.filter((f) => (f.id === 'cloudflare-flux') === (gwNow === 'cloudflare'))
     .map((f) => ({ id: f.id, label: f.label, tag: f.tag, note: f.note, tagEn: f.tagEn, noteEn: f.noteEn }));
   fillModelSelect($('#set-image-model'), imageFamilies, imageFamilyOf(image) || 'gpt-image-2');
-  fillModelSelect($('#set-vision-model'), visionOptions, visionOptions.some(m => m.id === vision) ? vision : '');
+  fillModelSelect($('#set-vision-model'), visionOptions, !nativeMode && visionOptions.some(m => m.id === vision) ? vision : '');
   fillModelSelect($('#set-av-model'), avList, avOptions.some(m => m.id === av) ? av : '');
+  // 识图模式：原生 ↔ 手动两态；下方子行随模式显隐，seg 的 on 态与输入框的值同步
+  const visionSeg = $('#set-vision-mode');
+  if (visionSeg) for (const b of visionSeg.querySelectorAll('button[data-v]')) b.classList.toggle('on', (b.dataset.v === 'native') === nativeMode);
+  const nativeRow = $('#set-vision-native-row');
+  const manualRow = $('#set-vision-manual-row');
+  const customRow = $('#set-vision-custom-row');
+  if (nativeRow) nativeRow.hidden = !nativeMode;
+  if (manualRow) manualRow.hidden = nativeMode;
+  if (customRow) customRow.hidden = nativeMode;
+  if (nativeMode) {
+    const noteEl = $('#set-vision-native-note');
+    const cur = String((store && store.state && store.state.model) || '').trim();
+    if (noteEl) {
+      noteEl.textContent = isOfflineModelId(cur)
+        ? localeText('当前为本地模型：识图请求会退回内置默认识图模型（本地模型无法调用网关）。', 'Conversation uses a local model: vision requests fall back to the built-in model.')
+        : cur === SMART_ROUTER_ID
+          ? localeText('跟随智能路由的本轮实际选型，原样发送，不钳制到内置档位。', 'Follows the real model picked by smart routing each turn, sent verbatim.')
+          : `${localeText('跟随当前对话模型', 'Follows the conversation model')}：${cur || '—'}`;
+    }
+  }
+  const customInput = $('#set-vision-custom');
+  if (customInput && document.activeElement !== customInput) customInput.value = customVisionId || '';
   // 决策层：Jev 版本（每轮路由判断 + 内容审核的 Jev 调用共用）
   const decision = setActiveJevModel(settings.decisionModel || JEV_MODEL);
   fillModelSelect($('#set-decision-model'), JEV_VERSIONS.map((v) => ({ id: v.id, label: v.label, tag: localeText('决策', 'Decision'), note: v.note, tagEn: 'Decision', noteEn: v.note })), decision);
   const note = $('#set-mm-note');
   if (note) {
-    const vi = visionOptions.find((m) => m.id === vision) || { label: localeText('识图选项不可用，请重新选择', 'Vision selection unavailable; choose another') };
+    const curModel = String((store && store.state && store.state.model) || '').trim();
+    const vi = nativeMode
+      ? { label: curModel === SMART_ROUTER_ID ? localeText('原生（智能路由）', 'Native (smart routing)') : `${localeText('原生', 'Native')}（${curModel}）` }
+      : customVisionId
+        ? { label: customVisionId }
+        : visionOptions.find((m) => m.id === vision) || { label: localeText('识图选项不可用，请重新选择', 'Vision selection unavailable; choose another') };
     const vd = avList.find((m) => m.id === av) || {};
     const im = IMAGE_MODELS.find((m) => m.id === image) || {};
     note.textContent = `${im.label || image} · ${vi.label || vision} · ${vd.label || av}`;
@@ -1085,19 +1124,72 @@ export function mountSettings(store, { onRelayChanged, onKeySaved, onSettingChan
   });
 
   // 识图 / 视频识别模型：全局设置（不随会话），analyze_image / analyze_pdf / analyze_video 读取
+  // 识图：原生（settings.visionModel='native'，跟随当前对话模型）/ 手动（内置档位或自定义任意 ID）
+  const visionSelectionBlocked = () => {
+    const id = store.state.gatewayId || DEFAULT_GATEWAY_ID;
+    return effectiveModeration(store.state.settings) || !(id === 'grok' || (id === DEFAULT_GATEWAY_ID && gatewayBase() !== GATEWAY_CN));
+  };
   const bindModelSelect = (id, key, resolve) => {
     const el = $(id); if (!el) return;
     el.addEventListener('change', () => {
       if (key === 'visionModel' && !el.value) return;
-      if (key === 'visionModel' && el.value === GROK_SENSITIVE_VISION_MODEL) {
-        const id = store.state.gatewayId || DEFAULT_GATEWAY_ID;
-        if (effectiveModeration(store.state.settings) || !(id === 'grok' || (id === DEFAULT_GATEWAY_ID && gatewayBase() !== GATEWAY_CN))) { syncMultimodalSelects(store); return; }
+      if (key === 'visionModel' && el.value === GROK_SENSITIVE_VISION_MODEL && visionSelectionBlocked()) { syncMultimodalSelects(store); return; }
+      if (key === 'visionModel') {
+        const customInput = $('#set-vision-custom');
+        if (customInput) customInput.value = ''; // 手动选了内置档位 → 放弃自定义覆盖
       }
       store.state.settings[key] = resolve(el.value);
       store.notify();
       syncMultimodalSelects(store);
     });
   };
+  // 原生 / 手动切换
+  bindSeg('#set-vision-mode', (v) => {
+    const settings = store.state.settings;
+    if (v === 'native') {
+      settings.visionModel = VISION_MODE_NATIVE;
+    } else if (String(settings.visionModel || '').trim() === VISION_MODE_NATIVE) {
+      settings.visionModel = DEFAULT_VISION_MODEL;
+    }
+    store.notify();
+    syncMultimodalSelects(store);
+  });
+  // 自定义识图模型 ID：任意非空模型 ID 原样透传给当前网关（校验只拦空格与非法字符）
+  const visionCustom = $('#set-vision-custom');
+  if (visionCustom) {
+    const applyCustomId = () => {
+      const raw = visionCustom.value.trim();
+      const settings = store.state.settings;
+      if (!raw) {
+        // 清空 → 放弃自定义覆盖；若当前正是自定义值，回到内置默认档位
+        if (String(settings.visionModel || '').trim() && !VISION_MODELS.some((m) => m.id === settings.visionModel) && settings.visionModel !== VISION_MODE_NATIVE) {
+          settings.visionModel = DEFAULT_VISION_MODEL;
+          store.notify();
+          syncMultimodalSelects(store);
+          toast(`识图模型已恢复为内置默认 ${DEFAULT_VISION_MODEL}`, 'ok');
+        } else {
+          syncMultimodalSelects(store);
+        }
+        return;
+      }
+      if (raw === VISION_MODE_NATIVE || !VISION_CUSTOM_ID_RE.test(raw) || /\s/.test(raw)) {
+        toast(localeText('模型 ID 格式不对：只允许字母、数字与 . _ : / - @（可含 @org/model 形式）', 'Invalid model ID format: use letters, digits and . _ : / - @ (the @org/model form works)'), 'error');
+        syncMultimodalSelects(store);
+        return;
+      }
+      if (raw === GROK_SENSITIVE_VISION_MODEL && visionSelectionBlocked()) {
+        toast(localeText('敏感识图模型仅在内容审核关闭且已确认风险时可用；未发送', 'The sensitive vision model requires moderation off and a confirmed risk acknowledgement; request was not sent'), 'error');
+        syncMultimodalSelects(store);
+        return;
+      }
+      settings.visionModel = raw;
+      store.notify();
+      syncMultimodalSelects(store);
+      toast(`识图模型已设为自定义 ${raw}（原样发送${/-vision|^(gemini|gpt|claude|grok|deepseek|glm|qwen)/i.test(raw) ? '' : '，该模型未必支持图片输入'}）`, 'ok');
+    };
+    visionCustom.addEventListener('change', applyCustomId);
+    visionCustom.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); visionCustom.blur(); } });
+  }
   // 生图模型：写进当前会话（与旧模型菜单里的行为一致），不是全局设置
   const imgSel = $('#set-image-model');
   if (imgSel) imgSel.addEventListener('change', () => {

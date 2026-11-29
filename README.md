@@ -172,7 +172,7 @@ P0 让执行过程可解释，P1 让过程质量可度量、中断能接着干�
 
 - **入口**：输入框附件按钮 / 拖拽到聊天区 / 直接粘贴（截图可用）
 - **发送即上屏**：按下 Enter 后自己的消息立刻渲染（含附件缩略图与「回滚」按钮），不需要等模型输出完或切换会话回来才看到
-- **图片**（png/jpg/gif/webp ≤5MB）：对话通道纯文本。识图必须走 `analyze_image`（`deepseek-v4-flash-vision-exp`），结果可落盘；气泡内缩略图可点开。不要把图片塞进对话模型的多模态块。
+- **图片**（png/jpg/gif/webp ≤5MB）：对话通道纯文本。识图必须走 `analyze_image`（设置 → 多模态模型 → 识图模型：**原生**直接调用当前对话的实际文本模型，或**手动**使用内置档位 / 任意自定义模型 ID），结果可落盘；气泡内缩略图可点开。不要把图片塞进对话模型的多模态块。
 - **文本/代码文件**（≤512KB，30+ 扩展名）：正文随消息注入，同时**自动写入沙箱 `uploads/` 目录**，Agent 可用 read_file 或沙箱代码处理全文
 - **全部附件（图片 + 文本）都会自动复制到沙箱 `uploads/`**：图片以 data URL 存放，Agent 可把它作为 `generate_image` 的 `reference_paths` 直接改图；文件面板可逐个下载或整包导出 ZIP
 - 同名再传：内容相同复用原路径，内容不同自动追加 `-2`/`-3` 序号，不覆盖上一轮
@@ -579,7 +579,7 @@ python3 server.py --local-root D:\projects          # 可重复指定，限定�
 
 ## 图像能力（文生图 / 图片编辑 / 图生文）
 
-- **图生文（识图）**：对话模型看不见图。必须调用 `analyze_image`（内部 `deepseek-v4-flash-vision-exp`）；返回全文，不要自行截成摘要。
+- **图生文（识图）**：对话模型看不见图。必须调用 `analyze_image`；识图模型由设置 → 多模态模型 → 识图模型决定：**原生**＝直接调用当前对话的实际文本模型（含智能路由逐轮解析结果；Anthropic 模型走 Messages 协议 + base64 图片部件，其余走 OpenAI 兼容 chat/completions + image_url 部件，DeepSeek/GLM 系自动关闭思考字段并带 reasoning:false 重试），**手动**＝内置档位或任意自定义模型 ID（原样透传；跨协议按模型 ID 推断 Anthropic / OpenAI 兼容）。返回全文，不要自行截成摘要。
 - **文生图 / 图片编辑不作为对话模型直接调用**：`gpt-image-2`、`gpt-image-2.5-sunburst`、`gpt-image-2.5-flare` 不出现在模型下拉里（直接选中会绕过工具循环、破坏 Agent 特性）。改由主智能体通过 **`generate_image` 工具**发起：
   - 无参考图 → `POST /v1/images/generations`；带 `reference_paths`（如 `uploads/cat.png`）→ `POST /v1/images/edits`（multipart）。
   - 出图写回沙箱 `outputs/image-00N.png`，对话中的工具芯片直接显示图片并可下载；`size`/`quality`/`output_format` 与「本次用哪个生图模型」都由工具参数控制。
