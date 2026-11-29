@@ -3354,9 +3354,9 @@ html:lang(de) .tok-row > span { min-width: 0; overflow-wrap: anywhere; }
 .pm-spacer { flex: 1 1 auto; }
 
 .pm-btn {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px;
-  border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg-2);
-  font: inherit; font-size: 13px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
+  border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--fg-2);
+  font: inherit; font-size: 12px; cursor: pointer;
   transition: color .22s var(--ease), border-color .22s var(--ease), background-color .22s var(--ease), transform .22s var(--ease);
 }
 .pm-btn .pm-ic, .pm-icon .pm-ic { flex: 0 0 auto; display: block; }
@@ -3431,7 +3431,7 @@ html:lang(de) .tok-row > span { min-width: 0; overflow-wrap: anywhere; }
 }
 .pm-text {
   flex: 1 1 auto; min-width: 0; margin: 0; padding: 12px 16px 12px 8px; border: 0; outline: none; resize: none;
-  background: transparent; color: var(--fg); font: 12.5px/1.6 var(--mono); white-space: pre; overflow: auto; tab-size: 2;
+  background: transparent; color: var(--fg); font: 12.5px/1.6 var(--mono); white-space: pre; overflow: auto; tab-size: 4;
   caret-color: var(--fg);
 }
 .pm-text::selection { background: var(--bg-hover); }
@@ -3441,7 +3441,7 @@ html:lang(de) .tok-row > span { min-width: 0; overflow-wrap: anywhere; }
 .pm-hl {
   position: absolute; inset: 0; margin: 0; padding: 12px 16px 12px 8px; box-sizing: border-box;
   overflow: hidden; pointer-events: none; color: var(--fg); background: transparent;
-  font: 12.5px/1.6 var(--mono); white-space: pre; tab-size: 2;
+  font: 12.5px/1.6 var(--mono); white-space: pre; tab-size: 4;
 }
 .pm-hl code.hljs { display: block; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; }
 .pm-code:not(.hl-on) .pm-hl { display: none; }
