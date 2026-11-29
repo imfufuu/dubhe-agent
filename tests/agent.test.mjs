@@ -9220,7 +9220,7 @@ test('福利版在所有入口一致：FALLBACK_MODELS 与价目表都有，价�
   assert.match(readUiSource(), /const HIDDEN_MODELS = new Set\(\)/);
 });
 
-test('识图 / 视频识别模型表：只给少数有特点的档位，默认值合法，resolve 对未知 id 回退默认', () => {
+test('识图 / 视频识别模型表：只给少数有特点的档位，默认值合法；resolve 原生换当前模型、手动任意 ID 原样透传', () => {
   assert.ok(cfg.VISION_MODELS.length >= 3 && cfg.VISION_MODELS.length <= 6, '识图档位 3–6 个');
   assert.ok(cfg.VIDEO_MODELS.length >= 2 && cfg.VIDEO_MODELS.length <= 5, '视频档位 2–5 个');
   assert.ok(cfg.VISION_MODELS.some((m) => m.id === cfg.DEFAULT_VISION_MODEL));
@@ -9230,8 +9230,12 @@ test('识图 / 视频识别模型表：只给少数有特点的档位，默认�
   for (const m of [...cfg.VISION_MODELS, ...cfg.VIDEO_MODELS]) {
     assert.ok(m.label && m.tag && m.note, `${m.id} 需要 label + tag + note（便宜 / 均衡 / 效果好）`);
   }
-  assert.equal(cfg.resolveVisionModel('nope'), cfg.DEFAULT_VISION_MODEL);
+  assert.equal(cfg.resolveVisionModel('nope'), 'nope', '手动模式任意模型 ID 原样透传');
   assert.equal(cfg.resolveVisionModel(undefined), cfg.DEFAULT_VISION_MODEL);
+  assert.equal(cfg.resolveVisionModel(''), cfg.DEFAULT_VISION_MODEL);
+  assert.equal(cfg.resolveVisionModel('native'), cfg.DEFAULT_VISION_MODEL, '原生缺少当前模型上下文时退回默认识图模型');
+  assert.equal(cfg.resolveVisionModel('native', { nativeModel: 'claude-sonnet-5-5' }), 'claude-sonnet-5-5', '原生=当前对话的实际文本模型');
+  assert.equal(cfg.resolveVisionModel('native', { nativeModel: '__smart_router__' }), cfg.DEFAULT_VISION_MODEL, '未解析的智能路由标记不能当识图模型');
   assert.equal(cfg.resolveVideoModel('claude-sonnet-5-5'), cfg.DEFAULT_VIDEO_MODEL, '非 Gemini 不允许当视频模型');
   assert.equal(cfg.resolveVisionModel('gemini-3.1-pro-preview'), 'gemini-3.1-pro-preview');
   assert.equal(cfg.resolveVideoModel('gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite');

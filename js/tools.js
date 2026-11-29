@@ -21,7 +21,7 @@ import { analyzeImage, analyzeVideo, analyzeAudio, VISION_TOOL_MODEL, VIDEO_TOOL
 import { sanitizeSvgMarkup, svgSourceFromValue, svgDataUrl, extractSvgText } from './svg-safety.js';
 import { pdfToImages, pdfExtractText } from './pdfpages.js';
 import { SUBAGENTS } from './subagents.js';
-import { DEFAULT_IMAGE_MODEL, IMAGE_MODELS, GROK_SENSITIVE_VISION_MODEL, imageFamilyOf, IMAGE_STYLES, IMAGE_RESOLUTIONS, resolveImageVariant, IMAGE_SIZES, IMAGE_QUALITIES, IMAGE_FORMATS, IMAGE_BACKGROUNDS, IMAGE_MODERATIONS, NANO_THINKING_LEVELS, resolveImageModel, resolveVisionModel, resolveVideoModel, resolveAudioModel } from './config.js?v=2026.10.25.1';
+import { DEFAULT_IMAGE_MODEL, IMAGE_MODELS, GROK_SENSITIVE_VISION_MODEL, imageFamilyOf, IMAGE_STYLES, IMAGE_RESOLUTIONS, resolveImageVariant, IMAGE_SIZES, IMAGE_QUALITIES, IMAGE_FORMATS, IMAGE_BACKGROUNDS, IMAGE_MODERATIONS, NANO_THINKING_LEVELS, resolveImageModel, resolveVisionModel, resolveVideoModel, resolveAudioModel, SMART_ROUTER_ID, VISION_MODE_NATIVE } from './config.js?v=2026.10.25.1';
 import { fetchPage, gitRun, relaySearch, relayCrawl, relayDownload, relayCurl, fileNameFromUrl, RELAY_FILE_MAX_BYTES, localGitRun } from './net.js';
 import { createZip, fileBytesFromValue } from './zip.js';
 import { planConversion, runConversion, convertProgressNote, MAX_CONVERT_INPUT } from './convert.js';
@@ -52,14 +52,24 @@ const STRUCTURED_DIAGRAM_RE = /(图表|统计图|折线图|柱状图|条形图|�
 function looksStructuredDiagramPrompt(prompt) {
   return STRUCTURED_DIAGRAM_RE.test(String(prompt || ''));
 }
+// 识图模型解析：
+//  · 原生（'native'）：直接调用当前对话的实际文本模型（ctx.model 已由回合入口把智能路由解析成真实 ID；子智能体用自己的模型）。
+//    本地离线模型 / 未解析的 __smart_router__ 不能作为识图模型 → 视为原生不可用，退回内置默认识图模型。
+//  · 手动：任意模型 ID 原样透传（含 grok-4.7，走敏感识图门；.cn 线路上国外模型会被网关按地区拒绝，错误原样回到工具结果）。
 function visionModelForContext(ctx) {
   const gatewayId = ctx && ctx.gatewayId || DEFAULT_GATEWAY_ID;
-  if (ctx?.visionModel === GROK_SENSITIVE_VISION_MODEL) return GROK_SENSITIVE_VISION_MODEL;
-  if (gatewayId === DEFAULT_GATEWAY_ID) return resolveVisionModel(ctx && ctx.visionModel);
-  return defaultVisionModelForGateway(gatewayId) || String(ctx && ctx.model || '').trim();
+  const selected = String((ctx && ctx.visionModel) || '').trim();
+  const current = String((ctx && ctx.model) || '').trim();
+  const native = (current && current !== SMART_ROUTER_ID && !isOfflineModelId(current)) ? current : '';
+  const effective = selected === VISION_MODE_NATIVE ? native : selected;
+  if (effective === GROK_SENSITIVE_VISION_MODEL) return effective;
+  if (gatewayId === DEFAULT_GATEWAY_ID) return resolveVisionModel(effective, { nativeModel: native });
+  // 直连网关：原生 → 当前对话模型；手动自定义 ID → 原样透传给该网关；都为空 → 该网关默认识图模型
+  return effective || defaultVisionModelForGateway(gatewayId) || native;
 }
 function guardSensitiveVision(ctx) {
-  if (ctx?.visionModel !== GROK_SENSITIVE_VISION_MODEL) return;
+  // 原生模式解析后可能是 grok-4.7（如用户自行把 grok-4.7 加为对话模型），同样走这道闸
+  if (visionModelForContext(ctx) !== GROK_SENSITIVE_VISION_MODEL) return;
   const id = ctx.gatewayId || DEFAULT_GATEWAY_ID;
   if (typeof ctx.canUseSensitiveVision !== 'function' || !ctx.canUseSensitiveVision()) throw new Error('调用在发起前失败：敏感图像选项仅在内容审核关闭且已确认风险时可用；请求未发送。');
   if (id !== 'grok' && !(id === DEFAULT_GATEWAY_ID && gatewayBase() !== GATEWAY_CN)) throw new Error('调用在发起前失败：当前网关不支持所选识图选项；请求未发送。');

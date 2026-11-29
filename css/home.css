@@ -487,7 +487,18 @@ html.entering-film .curtain { opacity: 1; }
 }
 .nav-link:hover { color: var(--fg); background: var(--bg-hover); }
 button.nav-link { font-size: 13px; }
+/* 外观切换：SVG 图标必须显式定尺寸，否则按内联 SVG 默认 300×150 参与布局，顶栏右侧被撑爆、与 CTA 错位 */
+#theme-toggle { display: inline-flex; align-items: center; gap: 7px; }
+.home-theme-ico { width: 16px; height: 16px; display: block; flex-shrink: 0; animation: theme-ico-in .45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes theme-ico-in { from { transform: rotate(-70deg) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+html[data-motion="off"] .home-theme-ico { animation: none; }
 .nav-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin-left: auto; }
+/* ≤1024px：外观按钮收成纯图标（标题 title 仍提供可读名称），把宽度让给行内链接/CTA，避免中心链接贴边。
+   收起后按钮可能被 home-nav.js 搬进菜单面板（#theme-toggle 离开 .nav-actions），面板里保持「图标+文字」整行不受影响 */
+@media (max-width: 1024px) {
+  .nav-actions #theme-toggle span { display: none; }
+  .nav-actions #theme-toggle { gap: 0; padding: 7px 9px; }
+}
 .nav-menu-btn { display: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); align-items: center; justify-content: center; color: var(--fg-2); }
 .nav-menu-btn:hover { color: var(--fg); border-color: var(--fg-3); }
 .nav-menu-ico { width: 17px; height: 17px; }

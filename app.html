@@ -669,9 +669,20 @@
           <div class="set-lbl"><div class="set-title">生图模型</div><div class="set-sub">随会话保存</div></div>
           <div class="set-ctl"><select id="set-image-model" class="set-select" aria-label="生图模型"></select></div>
         </div>
-        <div class="set-row">
-          <div class="set-lbl"><div class="set-title">识图模型</div><div class="set-sub">识图 / PDF</div></div>
+        <div class="set-row" id="set-vision-mode-row">
+          <div class="set-lbl"><div class="set-title">识图模型</div><div class="set-sub">识图 / PDF / SVG · 原生跟随当前对话模型</div></div>
+          <div class="set-ctl"><div class="seg" id="set-vision-mode" role="group" aria-label="识图模型"><button type="button" data-v="native">原生</button><button type="button" data-v="manual">手动</button></div></div>
+        </div>
+        <div class="set-row" id="set-vision-native-row" hidden>
+          <div class="set-lbl"><div class="set-sub" id="set-vision-native-note">—</div></div>
+        </div>
+        <div class="set-row" id="set-vision-manual-row">
+          <div class="set-lbl"><div class="set-sub">内置档位</div><div class="set-sub set-sub-dim">.cn 线路按地区隐藏国外模型</div></div>
           <div class="set-ctl"><select id="set-vision-model" class="set-select" aria-label="识图模型"></select></div>
+        </div>
+        <div class="set-row" id="set-vision-custom-row">
+          <div class="set-lbl"><div class="set-sub">自定义模型 ID</div><div class="set-sub set-sub-dim">任意网关支持的模型，原样发送</div></div>
+          <div class="set-ctl manual-model-controls"><input id="set-vision-custom" class="set-input mono" type="text" placeholder="留空使用上方档位；填写后原样发送" spellcheck="false" autocomplete="off" aria-label="自定义识图模型 ID"/></div>
         </div>
         <div class="set-row">
           <div class="set-lbl"><div class="set-title">音视频解析模型</div><div class="set-sub">analyze_video / analyze_audio 共用 · 原文件上传网关</div></div>
