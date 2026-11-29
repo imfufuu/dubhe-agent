@@ -2,13 +2,13 @@
 <html lang="zh-CN" data-theme="light" class="open">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" />
-<meta name="theme-color" content="#f6f4ef" />
+<meta name="theme-color" content="#f0eee6" />
 <!-- Fences fetch and external resources immediately when opened offline. -->
 <script src="js/offline-bootstrap.js?v=2026.10.25.1"></script>
-<!-- 首帧前置（必须早于任何样式）：主题 / 动效 / 语言偏好在首次绘制前写好，深色用户不再先看到浅色页再缓慢渐变 -->
-<script src="js/theme-boot.js?v=2026.10.25.1" data-theme-fallback="system"></script>
+<!-- 首帧前置（必须早于任何样式）：主题 / 动效 / 语言偏好在首次绘制前写好，深色用户不再先看到浅色页 -->
+<script src="js/theme-boot.js?v=2026.10.25.1" data-theme-fallback="system" data-theme-color-dark="#0b0b0b" data-theme-color-light="#f0eee6"></script>
 <meta name="app-version" content="2026.10.25.1" />
 <meta name="app-release" content="V1.9" />
 <meta name="description" content="Dubhe Agent — 浏览器里的智能体。沙箱、文件、生图、深度思考，打开网页即可开始。" />
@@ -32,13 +32,13 @@
 <link rel="canonical" href="https://imfufuu.github.io/dubhe-agent/" />
 <link rel="apple-touch-icon" href="assets/app-icon-192.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2032%2032'%20aria-hidden%3D'true'%3E%3Ccircle%20cx%3D'16'%20cy%3D'16'%20r%3D'15'%20fill%3D'%230a0a0a'%2F%3E%3Ccircle%20cx%3D'16'%20cy%3D'16'%20r%3D'13'%20fill%3D'none'%20stroke%3D'%23f4f4f4'%20stroke-opacity%3D'0.18'%20stroke-width%3D'1.3'%2F%3E%3Cpath%20d%3D'M22.128%2021.142%20A8.000%208.000%200%200%201%209.872%2021.142'%20fill%3D'none'%20stroke%3D'%23f4f4f4'%20stroke-opacity%3D'0.55'%20stroke-width%3D'2.2'%20stroke-linecap%3D'round'%2F%3E%3Cpath%20d%3D'M8.482%2018.736%20A8.000%208.000%200%200%201%2014.611%208.122'%20fill%3D'none'%20stroke%3D'%23f4f4f4'%20stroke-opacity%3D'0.55'%20stroke-width%3D'2.2'%20stroke-linecap%3D'round'%2F%3E%3Cpath%20d%3D'M17.389%208.122%20A8.000%208.000%200%200%201%2023.518%2018.736'%20fill%3D'none'%20stroke%3D'%23f4f4f4'%20stroke-opacity%3D'0.55'%20stroke-width%3D'2.2'%20stroke-linecap%3D'round'%2F%3E%3Ccircle%20cx%3D'16'%20cy%3D'16'%20r%3D'2.7'%20fill%3D'%23f4f4f4'%2F%3E%3Ccircle%20cx%3D'16.000'%20cy%3D'24.000'%20r%3D'1.8'%20fill%3D'%23f4f4f4'%2F%3E%3Ccircle%20cx%3D'9.072'%20cy%3D'12.000'%20r%3D'1.8'%20fill%3D'%23f4f4f4'%2F%3E%3Ccircle%20cx%3D'22.928'%20cy%3D'12.000'%20r%3D'1.8'%20fill%3D'%23f4f4f4'%2F%3E%3C%2Fsvg%3E" />
+<link rel="manifest" href="manifest.webmanifest" />
 <link rel="stylesheet" href="fonts/literary.css?v=2026.10.25.1" />
 <link rel="stylesheet" href="css/home.css?v=2026.10.25.1" />
 <link rel="stylesheet" href="css/page-fx.css?v=2026.10.25.1" />
 </head>
 <body>
-<div class="noise" aria-hidden="true"></div>
-<div class="glow" aria-hidden="true"></div>
+<a class="skip-link" href="#hero">Skip to content</a>
 <audio id="home-audio" src="assets/audio/dubhe-home.mp3" preload="none" playsinline></audio>
 
 <div class="curtain" id="curtain" aria-hidden="true"></div>
@@ -46,21 +46,21 @@
 <div class="stage" id="stage" aria-hidden="true">
   <div class="stage-aurora" aria-hidden="true"></div>
   <div class="stage-grid" aria-hidden="true"></div>
-  <div class="letterbox"></div>
-  <div class="vignette"></div>
+  <div class="letterbox" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
   <div class="film-hud" id="film-hud" aria-hidden="true">
     <span class="hud-scene" id="hud-scene">01 / 09 · DUBHE CORE</span>
     <span class="hud-bpm">108 BPM · BEAT-SYNCED</span>
   </div>
-  <div class="beat-progress"><i id="beat-bar"></i></div>
-  <div class="billboard empty" id="billboard"><span id="bill-text"></span></div>
+  <div class="beat-progress" aria-hidden="true"><i id="beat-bar"></i></div>
+  <div class="billboard empty" id="billboard" aria-hidden="true"><span id="bill-text"></span></div>
   <div class="film-pause-flash" id="film-pause-flash" aria-hidden="true">
     <svg class="ico-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg>
     <svg class="ico-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
   </div>
   <button type="button" id="film-pause" class="film-pause">暂停</button>
   <button type="button" id="film-skip" class="film-skip">跳过</button>
-  <button type="button" id="film-sound" class="film-sound" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>开启声音</button>
+  <button type="button" id="film-sound" class="film-sound" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>开启声音</button>
   <div class="world" id="world">
     <div class="constellation-ring r1" aria-hidden="true"></div>
     <div class="constellation-ring r2" aria-hidden="true"></div>
@@ -162,13 +162,14 @@ RMSE = 0.5831
 
 <div class="site">
 <header class="nav">
-  <a class="brand" href="#hero"><span class="logo-mark"><svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="1.3"/><path d="M22.128 21.142 A8.000 8.000 0 0 1 9.872 21.142" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/><path d="M8.482 18.736 A8.000 8.000 0 0 1 14.611 8.122" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/><path d="M17.389 8.122 A8.000 8.000 0 0 1 23.518 18.736" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.7" fill="currentColor"/><circle cx="16.000" cy="24.000" r="1.8" fill="currentColor"/><circle cx="9.072" cy="12.000" r="1.8" fill="currentColor"/><circle cx="22.928" cy="12.000" r="1.8" fill="currentColor"/></svg></span><span class="logo-text">DUBHE<i>AGENT</i></span></a>
+  <a class="brand" href="#hero" title="返回顶部" aria-label="Dubhe Agent 首页"><span class="logo-mark"><svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="1.3"/><path d="M22.128 21.142 A8.000 8.000 0 0 1 9.872 21.142" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/><path d="M8.482 18.736 A8.000 8.000 0 0 1 14.611 8.122" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/><path d="M17.389 8.122 A8.000 8.000 0 0 1 23.518 18.736" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.7" fill="currentColor"/><circle cx="16.000" cy="24.000" r="1.8" fill="currentColor"/><circle cx="9.072" cy="12.000" r="1.8" fill="currentColor"/><circle cx="22.928" cy="12.000" r="1.8" fill="currentColor"/></svg></span><span class="logo-text">DUBHE<i>AGENT</i></span></a>
   <nav class="nav-focus" id="nav-focus" aria-label="主要导航"><a class="nav-link" href="#capabilities">能力</a><a class="nav-link" href="#flow">流程</a><a class="nav-link nav-boundary" href="#principles">边界</a><a class="nav-link nav-doc-m" href="./docs.html">文档</a></nav>
   <div class="nav-actions">
     <button class="nav-menu-btn" id="nav-menu-btn" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="打开菜单" hidden>
       <svg class="nav-menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
-    <button id="theme-toggle" class="nav-link" type="button">外观</button><a class="cta" href="./app.html">打开工作台</a>
+    <button id="theme-toggle" class="nav-link" type="button">外观</button>
+    <a class="cta" href="./app.html">打开工作台<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a>
     <div class="nav-menu" id="nav-menu" hidden>
       <a class="nav-menu-link" href="#capabilities">能力</a>
       <a class="nav-menu-link" href="#flow">流程</a>
@@ -180,13 +181,49 @@ RMSE = 0.5831
 <main>
 <section class="hero" id="hero">
   <div class="hero-grid-mark mono" aria-hidden="true"><span>00</span><span>01</span><span>02</span><span>03</span></div>
-  <div class="hero-copy">
-    <p class="kicker" data-type>BROWSER AGENT · YOUR KEY · YOUR FILES</p><h1>明确目标，<br><em>逐步实现。</em></h1><p class="lede">在浏览器里写代码、修改文件、执行验证，再把结果带走。使用自己的 TeamoRouter Key；会话和工作区保存在本机。</p>
-    <div class="hero-actions"><a class="cta" href="./app.html">打开工作台</a><button class="hero-film nav-link" type="button" data-play-film>播放介绍片</button></div>
+  <div class="hero-bg" aria-hidden="true">
+    <div class="hero-glow"></div>
+    <svg viewBox="0 0 560 560" fill="none" aria-hidden="true">
+      <g stroke="currentColor" stroke-opacity="0.09" stroke-width="1">
+        <circle cx="280" cy="250" r="72"/><circle cx="280" cy="250" r="132"/><circle cx="280" cy="250" r="196"/><circle cx="280" cy="250" r="258"/>
+      </g>
+      <g fill="currentColor" fill-opacity="0.16">
+        <circle cx="280" cy="250" r="2.2"/><circle cx="148" cy="120" r="1.6"/><circle cx="432" cy="150" r="1.8"/><circle cx="402" cy="390" r="1.5"/><circle cx="128" cy="342" r="1.9"/><circle cx="318" cy="66" r="1.3"/><circle cx="498" cy="300" r="1.4"/>
+      </g>
+      <g stroke="currentColor" stroke-opacity="0.14" stroke-width="1">
+        <path d="M148 120 280 250 432 150M280 250 402 390M280 250 128 342"/>
+      </g>
+    </svg>
   </div>
-  <div class="hero-run">
-    <div class="run-card"><iframe class="rc-frame" src="demo/chat-card.html" title="Dubhe Agent 对话区示例" loading="lazy"></iframe></div>
-    <div class="hero-spec mono" aria-hidden="true"><span>LIVE DEMO</span><span>SIMULATED RUN · NO MODEL CALLS</span><span>KEY STAYS IN THIS BROWSER</span></div>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <p class="kicker" data-type>BROWSER AGENT · YOUR KEY · YOUR FILES</p><h1>明确目标，<br><em>逐步实现。</em></h1><p class="lede">在浏览器里写代码、修改文件、执行验证，再把结果带走。使用自己的 TeamoRouter Key；会话和工作区保存在本机。</p>
+      <div class="hero-actions"><a class="cta" href="./app.html">打开工作台<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a><button class="hero-film cta-ghost" type="button" data-play-film><span class="film-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg></span>播放介绍片</button></div>
+      <div class="hero-meta"><span>V1.9 STABLE</span><i></i><span>LOCAL-FIRST</span><i></i><span>OPEN SOURCE</span></div>
+    </div>
+    <div class="hero-run">
+      <div class="run-orbit" aria-hidden="true">
+        <svg viewBox="0 0 400 400" fill="none">
+          <ellipse class="orbit-ring" cx="200" cy="200" rx="192" ry="128" transform="rotate(-8 200 200)"/>
+          <ellipse class="orbit-ring r2" cx="200" cy="200" rx="168" ry="222" transform="rotate(24 200 200)"/>
+          <path class="orbit-star" d="M353 92l2.1 6.4 6.4 2.1-6.4 2.1-2.1 6.4-2.1-6.4-6.4-2.1 6.4-2.1L353 92Z"/>
+          <path class="orbit-star" d="M62 268l1.5 4.6 4.6 1.5-4.6 1.5-1.5 4.6-1.5-4.6-4.6-1.5 4.6-1.5L62 268Z" opacity=".7"/>
+        </svg>
+      </div>
+      <div class="run-card">
+        <div class="run-chrome" aria-hidden="true">
+          <span class="run-dot"></span><span class="run-title">Dubhe Agent · 工作台</span><span class="run-badge">V1.9</span>
+        </div>
+        <iframe class="rc-frame" src="demo/chat-card.html" title="Dubhe Agent 对话区示例" loading="lazy"></iframe>
+      </div>
+      <span class="float-chip fc-think" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>思考 OFF→ULTRA</span>
+      <span class="float-chip fc-sandbox" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m8 9 3 3-3 3"/><path d="M13 15h3"/></svg>沙箱 · 本机执行</span>
+      <div class="file-toast" aria-hidden="true">
+        <span class="ft-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/></svg></span>
+        <span><b>outputs/poster.png</b><span>1.1 MB · 已写入工作区</span></span>
+      </div>
+      <div class="hero-spec mono" aria-hidden="true"><span>LIVE DEMO</span><span>SIMULATED RUN · NO MODEL CALLS</span><span>KEY STAYS IN THIS BROWSER</span></div>
+    </div>
   </div>
   <div class="hero-proof">
     <div class="proof-line"><span>01</span><div><b>先给方向与计划</b><p>执行前说明目标和步骤；过程与真实工具结果留在对话里。</p></div></div>
@@ -194,9 +231,14 @@ RMSE = 0.5831
     <div class="proof-line"><span>03</span><div><b>交付可保存、可分享</b><p>单文件或 ZIP 下载，多选长图与离线交互 HTML。</p></div></div>
   </div>
 </section>
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track"><span>JS SANDBOX</span><span>PYODIDE</span><span>C++20 WASM</span><span>PATCH_APPLY</span><span>DOM_INSPECT</span><span>CHART_RENDER</span><span>120MB WORKSPACE</span><span>THINK OFF→ULTRA</span><span>SUB-AGENTS</span><span>ZIP DELIVERY</span><span>JS SANDBOX</span><span>PYODIDE</span><span>C++20 WASM</span><span>PATCH_APPLY</span><span>DOM_INSPECT</span><span>CHART_RENDER</span><span>120MB WORKSPACE</span><span>THINK OFF→ULTRA</span><span>SUB-AGENTS</span><span>ZIP DELIVERY</span></div>
+</div>
 <section class="section tree-section" id="tree">
-<div class="section-head"><p class="kicker"><span class="kicker-no">00</span>FEATURE MAP</p><h2 data-type>功能是一棵树，不是一串菜单。</h2><p class="sub" data-type>中心是 Agent，六条枝各自通向能落地的东西。悬停看枝，点开跳到对应说明。</p></div>
-<div class="tree-map-wrap">
+<div class="container">
+<div class="section-head reveal"><div><p class="kicker"><span class="kicker-no">00</span>FEATURE MAP</p><h2 data-type>功能是一棵树，不是一串菜单。</h2><p class="sub" data-type>中心是 Agent，六条枝各自通向能落地的东西。悬停看枝，点开跳到对应说明。</p></div><span class="section-index" aria-hidden="true">FIG.00 — SIX BRANCHES</span></div>
+<div class="tree-map-wrap reveal">
+<div class="tree-map-frame dot-grid">
 <svg class="tree-map" viewBox="0 0 960 500" role="group" aria-label="Dubhe Agent 功能枝示意图">
   <defs><radialGradient id="hubGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".16"/><stop offset="70%" stop-color="var(--accent)" stop-opacity=".04"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
   <circle class="hub-glow" cx="480" cy="250" r="150" fill="url(#hubGlow)"/>
@@ -239,6 +281,9 @@ RMSE = 0.5831
     <text class="hub-note" x="480" y="292">六条功能枝</text>
   </g>
 </svg>
+</div>
+<div class="tree-rail">
+  <p class="tree-rail-note"><i></i>SIX BRANCHES · ONE HUB</p>
 <ul class="tree-list">
   <li><button type="button" class="tree-item" data-branch="build"><span class="mono">01 / BUILD</span><b>执行与修补</b></button></li>
   <li><button type="button" class="tree-item" data-branch="files"><span class="mono">02 / FILES</span><b>工作区与文件</b></button></li>
@@ -248,33 +293,43 @@ RMSE = 0.5831
   <li><button type="button" class="tree-item" data-branch="control"><span class="mono">06 / CONTROL</span><b>语言与输入</b></button></li>
 </ul>
 </div>
+</div>
 <p class="tree-hint mono" id="tree-caption" aria-live="polite">HOVER / CLICK A BRANCH · 6 BRANCHES</p>
+</div>
 </section>
-<section class="section" id="capabilities"><div class="section-head"><p class="kicker"><span class="kicker-no">01</span>CAPABILITIES</p><h2>从任务到产物，功能在同一处。</h2><p class="sub">只列能实际调用的能力；是否可用，由当前环境与工具表决定。</p></div>
-<div class="cap-grid">
-<article class="card" data-branch="build"><span class="feature-no">01 / BUILD</span><h3>执行与修补</h3><p>浏览器 JS / Pyodide / C++ 可单独关闭。C++ 默认远程（源码发送至 godbolt.org），可切换为本地 WASM 编译、源码不离开本机；长命令保留源码，小错误局部替换后按路径重跑，不再把全文抄一遍。</p></article>
-<article class="card" data-branch="files"><span class="feature-no">02 / FILES</span><h3>工作区与文件</h3><p>读取、全文写入预览、追加、替换、搜索与差分。差分得到的补丁可严格应用回文件：任一上下文不一致则整份补丁拒绝，文件保持不变。会话工作区最高120MB，可下载单文件或整包ZIP。</p></article>
-<article class="card" data-branch="verify"><span class="feature-no">03 / VERIFY</span><h3>生成项目，实际检查</h3><p>安装本地伴侣后，用真实Chromium调试Agent创建的静态页面：检查、点击、输入、重载与截图。无需浏览器的静态检查（dom_inspect）可直接查看标题层级、图片alt、链接与表单标签。Pages本身不提供原生浏览器。</p></article>
-<article class="card" data-branch="read"><span class="feature-no">04 / READ</span><h3>图片、视频、文档与图表</h3><p>专用工具识图、分析视频和PDF；图片生成与编辑经网关调用，结果保存到工作区。CSV 的标签列与数值列可直接渲染为 SVG 柱状图或折线图。对话模型不假装看见附件。</p></article>
-<article class="card" data-branch="share"><span class="feature-no">05 / SHARE</span><h3>选中再分享</h3><p>多选消息，导出长图或同风格的单页HTML。工具与思考细节可选，离线页面保留折叠、复制和图表操作。</p></article>
-<article class="card" data-branch="control"><span class="feature-no">06 / CONTROL</span><h3>语言、输入与反馈</h3><p>中英文界面、原生语音输入、超过60秒后台完成通知，以及可选的最新答复赞踩。硬件与权限决定按钮可用性。</p></article>
+<section class="section" id="capabilities"><div class="container"><div class="section-head reveal"><div><p class="kicker"><span class="kicker-no">01</span>CAPABILITIES</p><h2>从任务到产物，功能在同一处。</h2><p class="sub">只列能实际调用的能力；是否可用，由当前环境与工具表决定。</p></div><span class="section-index" aria-hidden="true">FIG.01 — CAPABILITY MATRIX</span></div>
+<div class="cap-grid reveal">
+<article class="card" data-branch="build"><span class="card-sheen" aria-hidden="true"></span><div class="card-top"><span class="feature-no">01 / BUILD</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span></div><h3>执行与修补</h3><p>浏览器 JS / Pyodide / C++ 可单独关闭。C++ 默认远程（源码发送至 godbolt.org），可切换为本地 WASM 编译、源码不离开本机；长命令保留源码，小错误局部替换后按路径重跑，不再把全文抄一遍。</p></article>
+<article class="card" data-branch="files"><span class="card-sheen" aria-hidden="true"></span><div class="card-top"><span class="feature-no">02 / FILES</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4.2l1.8 2.3h7A1.5 1.5 0 0 1 20 9.8v8.7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z"/></svg></span></div><h3>工作区与文件</h3><p>读取、全文写入预览、追加、替换、搜索与差分。差分得到的补丁可严格应用回文件：任一上下文不一致则整份补丁拒绝，文件保持不变。会话工作区最高120MB，可下载单文件或整包ZIP。</p></article>
+<article class="card" data-branch="verify"><span class="card-sheen" aria-hidden="true"></span><div class="card-top"><span class="feature-no">03 / VERIFY</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v5.2c0 4.4-3 7.7-7 9.3-4-1.6-7-4.9-7-9.3V6l7-3Z"/><path d="m9 12 2 2 4-4.5"/></svg></span></div><h3>生成项目，实际检查</h3><p>安装本地伴侣后，用真实Chromium调试Agent创建的静态页面：检查、点击、输入、重载与截图。无需浏览器的静态检查（dom_inspect）可直接查看标题层级、图片alt、链接与表单标签。Pages本身不提供原生浏览器。</p></article>
+<article class="card" data-branch="read"><span class="card-sheen" aria-hidden="true"></span><div class="card-top"><span class="feature-no">04 / READ</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.4"/><path d="m21 15-4.5-4.5L9 18"/></svg></span></div><h3>图片、视频、文档与图表</h3><p>专用工具识图、分析视频和PDF；图片生成与编辑经网关调用，结果保存到工作区。CSV 的标签列与数值列可直接渲染为 SVG 柱状图或折线图。对话模型不假装看见附件。</p></article>
+<article class="card" data-branch="share"><span class="card-sheen" aria-hidden="true"></span><div class="card-top"><span class="feature-no">05 / SHARE</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="19" r="2.4"/><path d="m8.2 10.9 7.5-4.3M8.2 13.1l7.5 4.3"/></svg></span></div><h3>选中再分享</h3><p>多选消息，导出长图或同风格的单页HTML。工具与思考细节可选，离线页面保留折叠、复制和图表操作。</p></article>
+<article class="card" data-branch="control"><span class="card-sheen" aria-hidden="true"></span><div class="card-top"><span class="feature-no">06 / CONTROL</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h9M7.5 4.5v2.5c0 3-1.6 5.6-4 7"/><path d="M5 12c1.4 2 3.6 3.6 6.5 4.2"/><path d="m12.5 20 4.5-10 4.5 10"/><path d="M14.2 16.5h5.6"/></svg></span></div><h3>语言、输入与反馈</h3><p>中英文界面、原生语音输入、超过60秒后台完成通知，以及可选的最新答复赞踩。硬件与权限决定按钮可用性。</p></article>
 </div>
 <div class="cap-notes"><div><b>思考按任务调节</b><p>Off至Ultra七档，Max/Ultra可委派；深度不等于有可见思考正文。</p></div><div><b>常用处理留在本地</b><p>文本、CSV、日期、JSON、哈希、正则与图表使用本地工具，详细规则按需查项目知识库。</p></div></div>
+</div>
 </section>
-<section class="section" id="flow"><div class="section-head"><p class="kicker"><span class="kicker-no">02</span>WORKFLOW</p><h2>过程可看见，结果可核对。</h2></div><ol class="steps"><li><span class="step-no">01</span><h3>说明目标</h3><p>写下任务、约束与交付格式，必要时添加文件。Agent先在正文给方向和行动计划。</p></li><li><span class="step-no">02</span><h3>分步执行</h3><p>独立任务并行，前端按发起顺序展示。命令、读写与控制台增量输出，不提前执行半截参数。</p></li><li><span class="step-no">03</span><h3>验证与交付</h3><p>核验可用测试、文件和实际输出；失败说明原因，小错只改必要片段。工作区拿走文件，消息按需分享。</p></li></ol></section>
-<section class="section quote-band" id="principle-quote">
+<section class="section" id="flow"><div class="container"><div class="section-head reveal"><div><p class="kicker"><span class="kicker-no">02</span>WORKFLOW</p><h2>过程可看见，结果可核对。</h2></div><span class="section-index" aria-hidden="true">FIG.02 — THREE STEPS</span></div><ol class="steps reveal"><li><span class="step-no">01</span><h3>说明目标</h3><p>写下任务、约束与交付格式，必要时添加文件。Agent先在正文给方向和行动计划。</p></li><li><span class="step-no">02</span><h3>分步执行</h3><p>独立任务并行，前端按发起顺序展示。命令、读写与控制台增量输出，不提前执行半截参数。</p></li><li><span class="step-no">03</span><h3>验证与交付</h3><p>核验可用测试、文件和实际输出；失败说明原因，小错只改必要片段。工作区拿走文件，消息按需分享。</p></li></ol></div></section>
+<section class="quote-band" id="principle-quote">
+  <div class="reveal">
+  <svg class="quote-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg>
   <blockquote class="brand-quote">
     <p data-type>不替你决定方向，<br>只让每一步都有据可查。</p>
     <footer><span class="q-rule" aria-hidden="true"></span><cite>DUBHE AGENT · 设计原则 01</cite></footer>
   </blockquote>
   <p class="quote-note">Dubhe 取自北斗天枢：自己不走路，只负责指北。工具也一样——方向由你给，过程要能回看。</p>
+  </div>
 </section>
-<section class="section" id="principles"><div class="section-head"><p class="kicker"><span class="kicker-no">03</span>BOUNDARIES</p><h2>能力边界，不藏在小字里。</h2><p class="sub">本地、网关和伴侣各自承担什么，提前说清楚。</p></div><ul class="honesty"><li><b>自己的Key，直接到网关</b><span>不提供作者账号数据库。模型请求和相关附件会送往所选服务；密钥只保存在浏览器，不要在共享设备上保存。</span></li><li><b>服务与硬件不是必然存在</b><span>联网须中继实际声明能力；真实Git/Chromium须本地伴侣。麦克风、摄像头与通知依赖设备和权限；关闭标签或系统暂停页面不保证继续执行。</span></li><li><b>安全检查是辅助</b><span>本地审核默认开启，可在确认风险与责任后关闭；上游政策不变。不要放敏感凭据或唯一副本，重要内容自行备份与核验。</span></li></ul>
-<div class="faq"><details><summary>需要安装客户端吗？</summary><p>基本对话、文件和本地工具直接在网页使用。只有真实本地Git、项目Chromium等能力需要自行启动伴侣。</p></details><details><summary>分享是否上传到服务器？</summary><p>不会创建公开托管链接。导出在本机完成，文件仅包含选中内容；分享前仍须检查正文和附件是否含隐私信息。</p></details><details><summary>无法使用语音或通知怎么办？</summary><p>不支持或无硬件时相应控件隐藏或禁用。通知需主动授权，iOS还需主屏幕应用等系统支持；不会偷偷替换成外部服务。</p></details></div>
+<section class="section" id="principles"><div class="container"><div class="section-head reveal"><div><p class="kicker"><span class="kicker-no">03</span>BOUNDARIES</p><h2>能力边界，不藏在小字里。</h2><p class="sub">本地、网关和伴侣各自承担什么，提前说清楚。</p></div><span class="section-index" aria-hidden="true">FIG.03 — HONEST BOUNDARIES</span></div><div class="principles-grid reveal"><ul class="honesty"><li><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="9.5" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span><b>自己的Key，直接到网关</b><span>不提供作者账号数据库。模型请求和相关附件会送往所选服务；密钥只保存在浏览器，不要在共享设备上保存。</span></span></li><li><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><rect x="10" y="10" width="4" height="4"/></svg></span><span><b>服务与硬件不是必然存在</b><span>联网须中继实际声明能力；真实Git/Chromium须本地伴侣。麦克风、摄像头与通知依赖设备和权限；关闭标签或系统暂停页面不保证继续执行。</span></span></li><li><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><span><b>安全检查是辅助</b><span>本地审核默认开启，可在确认风险与责任后关闭；上游政策不变。不要放敏感凭据或唯一副本，重要内容自行备份与核验。</span></span></li></ul><div class="faq"><details><summary>需要安装客户端吗？<span class="faq-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>基本对话、文件和本地工具直接在网页使用。只有真实本地Git、项目Chromium等能力需要自行启动伴侣。</p></details><details><summary>分享是否上传到服务器？<span class="faq-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>不会创建公开托管链接。导出在本机完成，文件仅包含选中内容；分享前仍须检查正文和附件是否含隐私信息。</p></details><details><summary>无法使用语音或通知怎么办？<span class="faq-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>不支持或无硬件时相应控件隐藏或禁用。通知需主动授权，iOS还需主屏幕应用等系统支持；不会偷偷替换成外部服务。</p></details></div></div></div></section>
+<section class="cta-block">
+  <div class="cta-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h2>把目标写下来。</h2>
+  <p>选一个模型，给出约束，从第一步开始。</p>
+  <a class="cta-dark" href="./app.html">打开 Dubhe Agent<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+  <p class="cta-mono">DUBHE AGENT · V1.9 STABLE · NEBULA-CLASS TASK RUNNER</p>
 </section>
-<section class="cta-block"><h2>把目标写下来。</h2><p>选一个模型，给出约束，从第一步开始。</p><a class="cta" href="./app.html">打开 Dubhe Agent</a></section>
 </main>
-<footer><span>Dubhe Agent V1.9 Stable</span><span class="foot-links"><button type="button" class="nav-link language-toggle" data-language-toggle title="语言">EN</button><a href="./docs.html">文档与协议</a><a href="mailto:lks.tan.cn@gmail.com">联系</a><a href="https://github.com/imfufuu/dubhe-agent" target="_blank" rel="noopener">GitHub</a><a href="./app.html">对话</a></span></footer>
+<footer><span class="foot-left"><svg class="foot-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="2"/><path d="M22.128 21.142 A8.000 8.000 0 0 1 9.872 21.142" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="2.4" stroke-linecap="round"/><path d="M8.482 18.736 A8.000 8.000 0 0 1 14.611 8.122" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="2.4" stroke-linecap="round"/><path d="M17.389 8.122 A8.000 8.000 0 0 1 23.518 18.736" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="16" r="2.7" fill="currentColor"/><circle cx="16.000" cy="24.000" r="1.8" fill="currentColor"/><circle cx="9.072" cy="12.000" r="1.8" fill="currentColor"/><circle cx="22.928" cy="12.000" r="1.8" fill="currentColor"/></svg>Dubhe Agent V1.9 Stable</span><span class="foot-links"><button type="button" class="nav-link language-toggle" data-language-toggle title="语言">EN</button><a href="./docs.html">文档与协议</a><a href="mailto:lks.tan.cn@gmail.com">联系</a><a href="https://github.com/imfufuu/dubhe-agent" target="_blank" rel="noopener">GitHub</a><a href="./app.html">对话</a></span></footer>
 </div>
 <script type="module" src="js/home.js?v=2026.10.25.1"></script>
 </body>
