@@ -17,11 +17,28 @@ const REFRESH_MARGIN_MS = 60_000;
 const RENDER_RETRY_DELAYS_MS = [400, 1200];
 const SCRIPT_TIMEOUT_MS = 15_000;
 
-let cached = null; // { pass, exp }  exp 为秒级时间戳
+const HUMAN_PASS_KEY = 'dubhe_human_pass_v1';
+function loadSessionPass() {
+  try {
+    const raw = globalThis.sessionStorage?.getItem(HUMAN_PASS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed.pass === 'string' && Number.isFinite(parsed.exp) ? parsed : null;
+  } catch { return null; }
+}
+function saveSessionPass(val) {
+  try {
+    if (!val) globalThis.sessionStorage?.removeItem(HUMAN_PASS_KEY);
+    else globalThis.sessionStorage?.setItem(HUMAN_PASS_KEY, JSON.stringify(val));
+  } catch { /* noop */ }
+}
+
+let cached = loadSessionPass(); // { pass, exp }  exp 为秒级时间戳
 let pending = null;
 let scriptPromise = null;
 
 export function humanPassFresh(nowMs = Date.now()) {
+  if (!cached) cached = loadSessionPass();
   return cached && cached.exp * 1000 - nowMs > REFRESH_MARGIN_MS ? cached.pass : '';
 }
 
@@ -37,6 +54,7 @@ export async function fetchRelay(url, init = {}) {
   const info = await first.clone().json().catch(() => null);
   if (!info || info.challenge !== 'turnstile' || !info.siteKey) return first;
   cached = null;
+  saveSessionPass(null);
   const origin = new URL(url, globalThis.location ? globalThis.location.href : 'http://localhost').origin;
   globalThis.__dubheTurnstileCancelled = false;
   const pass = await solveHumanChallenge({ origin, siteKey: info.siteKey, signal: init.signal });
