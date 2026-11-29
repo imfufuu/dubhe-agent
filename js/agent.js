@@ -1859,9 +1859,10 @@ export function createAgent(store, hooks = {}) {
     },
 
     async send(userText, attachments = [], options = {}) {
+      const lockedSessionId = store.state.activeSessionId || 'session-local';
       if (isNetworkOffline() && store.state.offlineModelAvailable) {
         store.state.model = OFFLINE_MODEL_ID;
-        const activeSession = (store.state.sessions || []).find((session) => session.id === store.state.activeSessionId);
+        const activeSession = (store.state.sessions || []).find((session) => session.id === lockedSessionId);
         if (activeSession) activeSession.model = OFFLINE_MODEL_ID;
       }
       // 管理员别名刷新后默认锁定；本地模型不需要 Key，也不进入远程图片审核。

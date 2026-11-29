@@ -21,17 +21,44 @@ import {
   gatewayNativeBaseUrl, joinGatewayUrl, gatewayModelListUrl, gatewayModelIdsFromResponse, filterGatewayChatModels,
 } from './gateway-registry.js?v=2026.10.25.1';
 
-// 实测不支持思考参数的模型（400 降级后记录，会话内不再尝试）
-const thinkingUnsupported = new Set();
-const effortUnsupported = new Set();
-const temperatureUnsupported = new Set();
+// 实测不支持思考参数的模型（400 降级后记录，持久化到 localStorage 避免刷新后重复踩 400）
+const CAPS_KEY = 'dubhe_model_caps_v1';
+function loadCapsSet(field) {
+  try {
+    const raw = globalThis.localStorage?.getItem(CAPS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed?.[field]) ? parsed[field] : []);
+  } catch { return new Set(); }
+}
+function persistCaps() {
+  try {
+    globalThis.localStorage?.setItem(CAPS_KEY, JSON.stringify({
+      thinking: [...thinkingUnsupported],
+      effort: [...effortUnsupported],
+      temperature: [...temperatureUnsupported],
+    }));
+  } catch { /* noop */ }
+}
+function makePersistedSet(field) {
+  const s = loadCapsSet(field);
+  const origAdd = s.add.bind(s);
+  s.add = (v) => { const r = origAdd(v); persistCaps(); return r; };
+  return s;
+}
+const thinkingUnsupported = makePersistedSet('thinking');
+const effortUnsupported = makePersistedSet('effort');
+const temperatureUnsupported = makePersistedSet('temperature');
 const webUnsupported = new Set();
 const responsesUnsupported = new Set();
 const modelScopeKey = (model, gatewayId = DEFAULT_GATEWAY_ID) => gatewayId === DEFAULT_GATEWAY_ID ? model : `${gatewayId}:${model}`;
 export function effortDisabledFor(model, gatewayId = DEFAULT_GATEWAY_ID) { return effortUnsupported.has(modelScopeKey(model, gatewayId)); }
 export function thinkingDisabledFor(model, gatewayId = DEFAULT_GATEWAY_ID) { return thinkingUnsupported.has(modelScopeKey(model, gatewayId)); }
 // 仅测试用：清空降级记录，保证用例互相独立
-export function __resetThinkingFallbackForTests() { thinkingUnsupported.clear(); effortUnsupported.clear(); temperatureUnsupported.clear(); }
+export function __resetThinkingFallbackForTests() {
+  thinkingUnsupported.clear(); effortUnsupported.clear(); temperatureUnsupported.clear();
+  try { globalThis.localStorage?.removeItem(CAPS_KEY); } catch { /* noop */ }
+}
 export function __resetWebFallbackForTests() { webUnsupported.clear(); responsesUnsupported.clear(); }
 
 let transport = 'direct'; // 'direct' | 'proxy'
