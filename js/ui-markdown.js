@@ -588,6 +588,14 @@ export function normalizeFenceLines(source) {
       inFence = null;
       continue;
     }
+    // 闭围栏后面粘着标点/加粗等语法（如 ```** 或 ```。）→ 拆成独立闭围栏行 + 后续正文
+    const closeWithTail = new RegExp('^ {0,3}(' + (inFence.marker === '`' ? '`' : '~') + '{' + inFence.size + ',})\\s*([^\\s`~].*)$').exec(line);
+    if (closeWithTail) {
+      out.push(closeWithTail[1]);
+      out.push(closeWithTail[2]);
+      inFence = null;
+      continue;
+    }
     if (new RegExp('^ {0,3}(' + (inFence.marker === '`' ? '`' : '~') + '{' + inFence.size + ',})\\s*$').test(line)) inFence = null;
     out.push(line);
   }
